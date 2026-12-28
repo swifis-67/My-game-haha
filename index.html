@@ -142,6 +142,7 @@ function shadowsFor(world,eye,size){
     list.forEach(m=>addPBR(m,!!o.geometry.attributes.uv));
   });
   const sun = u.sun; if(!sun) return;
+  if(place==='mode' && mode?.sport){ sun.castShadow = false; return; }
   if(!sun.castShadow){
     sun.castShadow = true; sun.shadow.mapSize.set(1024,1024); sun.shadow.bias = -0.0004; sun.shadow.normalBias = size>5?0.06:0.004;
     const c = sun.shadow.camera; c.left = c.bottom = -size; c.right = c.top = size; c.near = size*0.1; c.far = size*6; c.updateProjectionMatrix();
@@ -789,7 +790,7 @@ function between(m,a,b,r){
 function drawHand(h,dt){
   const live = performance.now()-h.seenAt<350 && !!h.goal;
   if(mode===cars && !(hands[0]?.sign==='rock'&&hands[1]?.sign==='rock')){h.group.visible=false;return;}
-  h.group.visible = true;
+  h.group.visible = !(h.hidden && performance.now()-h.seenAt<350);
   const up = V(0,1,0), eye = pos.clone().add(thirdOffset());
   // a hand the cameras cannot see slides down to your side and stays there, tied to your body
   const hang = REST.map(([x,y])=>V(h.side*(.28-x*.5), -.62-y*.6, -.16));
@@ -871,7 +872,7 @@ async function startCamera(){                        // hand tracking
     if(!landmarker){
       say('Loading hand model...');
       const made = await loadModel('HandLandmarker','hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
-        {numHands:2,minHandDetectionConfidence:0.4,minHandPresenceConfidence:0.4,minTrackingConfidence:0.4});
+        {numHands:2,minHandDetectionConfidence:0.25,minHandPresenceConfidence:0.25,minTrackingConfidence:0.25});
       if(job!==cameraJob || landmarker) return dispose(made);
       landmarker = made;
     }
@@ -898,7 +899,7 @@ function setSign(h,s){
   h.active = null;
   if(place==='mode'){ mode.sign?.(h,s,h.old); return; }
   if(s==='fist') return;                          // punching is a real punch now, see handGestures
-  if(place!=='game'){ if(place && s==='pinch') tap(h.aim); return; }
+  if(place!=='game'){ if(place && s==='pinch'){ h.hidden ? pointClick(h) : tap(h.aim); } return; }
   const a = G.abilities.find(a=>a.sign===s);
   if(!a) return;
   if(!usable(game,a)){ if(!G.choose) say('Locked. Buy it in the game lobby.'); return; }
@@ -930,7 +931,7 @@ function steady(aim,x,y,fresh){
 function track(){
   if(!videoReady() || !landmarker || video.currentTime===lastVideo) return;
   const start = performance.now();
-  if(start-lastDetect<Math.max(30,cost*1.5)) return;
+  if(start-lastDetect<Math.max(20,cost*1.1)) return;
   lastVideo = video.currentTime; lastDetect = start;
   let res;
   try{ res = landmarker.detectForVideo(video,start); }catch(err){ return recover(err); }
@@ -1695,15 +1696,28 @@ function takeHands(list,one){
   }
 }
 const armData = () => legFresh() ? legCam : mocap.on && mocap.world ? poseInfo(mocap.world) : null;
+let bodyYaw = null;
+function pointClick(h){
+  if(!h.way || !place || place==='game' || place==='mode') return;
+  ray.set(pos.clone().add(thirdOffset()),h.way.clone().normalize());
+  const hit = ray.intersectObjects(clickables)[0];
+  if(!hit || hit.distance>12) return;
+  sfx('click'); hit.object.userData.go();
+}
 function feedHands(now){
   const tan = Math.tan(THREE.MathUtils.degToRad(37.5)), up = V(0,1,0), eye = pos.clone().add(thirdOffset()), body = armData();
-  const view = p => p.applyAxisAngle(up,me.yaw).add(eye).applyMatrix4(cam.matrixWorldInverse);
+  // your body stays facing forward while only your head turns, so a hand on your left stays on your left
+  const look = new THREE.Euler().setFromQuaternion(cam.quaternion,'YXZ').y;
+  if(mocap.on || !legFresh() || bodyYaw===null) bodyYaw = me.yaw;
+  else if(legCam.walk>0 || Math.abs(wrapAngle(look-bodyYaw))>2.1) bodyYaw += wrapAngle(look-bodyYaw)*.08;
+  const view = p => p.applyAxisAngle(up,bodyYaw).add(eye).applyMatrix4(cam.matrixWorldInverse);
   hands.forEach((h,n)=>{
     const i = n?0:1, arm = body?.arms?.[i], el = body?.el?.[i], side = n?1:-1;
     const shoulder = V(side*.2,-.25,0), wrist = arm ? V(side*.2+arm[0]*.8, -.25+arm[1]*.8, -.2-Math.max(0,arm[2])*.7) : null;
     const byVR = now-(h.vrAt||-1e9)<200;                  // the headset camera always wins
     h.elbowAt = !byVR && el ? view(V(side*.2+el[0]*.8, -.25+el[1]*.8, -.15-el[2]*.7)) : null;
     h.shoulderAt = view(shoulder);
+    h.hidden = false;
     if(byVR) return;
     let d = extHand[n]; if(d && now-d.t>450) d = null;
     if(!d && !wrist) return;
@@ -1711,7 +1725,14 @@ function feedHands(now){
     if(d){ const o = d.w[0], at = wrist || V((0.5-d.lm[0][0])*1.3, -0.45+(0.6-d.lm[0][1])*1.1, -0.55);
       pts = d.w.map(q=>V(at.x-(q[0]-o[0])*1.3, at.y-(q[1]-o[1])*1.3, at.z+(q[2]-o[2])*1.3)); }
     else pts = REST.map(([x,y])=>V(wrist.x+x*side*.6, wrist.y+y*.6, wrist.z));   // fingers too small to read
+    h.hidden = !mocap.on;
+    h.way = arm ? V(arm[0]*.8, arm[1]*.8, -arm[2]*.7).applyAxisAngle(up,bodyYaw) : null;   // where your arm points
     h.goal = pts.map(view); h.seenAt = now; h.centre = null;
+    if(d && h.hidden){                                       // point at a button for a moment to click it
+      const len = j => Math.hypot(...d.w[j].map((v,a)=>v-d.w[0][a]));
+      const pointing = len(8)>len(12)*1.4 && len(8)>len(16)*1.4;
+      if(!pointing){ h.since = 0; h.done = false; } else if(!h.since) h.since = now; else if(!h.done && now-h.since>800){ h.done = true; pointClick(h); }
+    }
     const tip = h.goal[9]; if(tip.z<-0.1 && !h.anchor) h.aim.set(clamp(tip.x/(-tip.z*tan*cam.aspect),-.95,.95), clamp(tip.y/(-tip.z*tan),-.95,.95));
     if(d && h.read!==d.t){ h.read = d.t;
       setSign(h,classify(d.w.map(q=>({x:q[0],y:q[1],z:q[2]})), d.lm.map(q=>({x:q[0],y:q[1],z:0})), h.sign)); }
@@ -6309,7 +6330,7 @@ renderer.setAnimationLoop(now=>{
     if(h.anchor) h.webGeo.setFromPoints([V(h.side*0.4,-0.35,-1).applyMatrix4(cam.matrixWorld),h.anchor]);
     drawHand(h,dt);
     if(mode===lightsGame) h.group.visible = h.group.visible && performance.now()-h.seenAt<350;
-    h.cross.style.display = performance.now()-h.seenAt<450 || (h.side>0 && hands[0].seenAt<now-450) ? 'block' : 'none';
+    h.cross.style.display = !h.hidden && performance.now()-h.seenAt<450 || (h.side>0 && hands[0].seenAt<now-450) ? 'block' : 'none';
     if(h.cross.style.display!=='none') h.cross.style.left = (h.aim.x+1)*50+'%', h.cross.style.top = (1-h.aim.y)*50+'%';
   }
   poseAvatar(dt);
