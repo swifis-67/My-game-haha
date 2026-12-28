@@ -11,10 +11,13 @@ $('go').onclick = async ()=>{
   try{
     $('v').srcObject = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:640,height:480}}); await $('v').play();
     navigator.wakeLock?.request('screen').catch(()=>{});
-    const {PoseLandmarker,FilesetResolver} = await import(V+'/vision_bundle.mjs');
+    const {PoseLandmarker,HandLandmarker,FilesetResolver} = await import(V+'/vision_bundle.mjs');
     const files = await FilesetResolver.forVisionTasks(V+'/wasm');
     const make = delegate => PoseLandmarker.createFromOptions(files,{baseOptions:{delegate,modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'},runningMode:'VIDEO',numPoses:1});
     const model = await make('GPU').catch(()=>make('CPU'));
+    const makeH = delegate => HandLandmarker.createFromOptions(files,{baseOptions:{delegate,modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:0.4,minTrackingConfidence:0.4});
+    const handModel = await makeH('GPU').catch(()=>makeH('CPU'));
+    let turn = 0, nHands = 0;
     let ws, ready = false;
     const connect = ()=>{
       ws = new WebSocket(location.origin.replace(/^http/,'ws'));
@@ -26,8 +29,13 @@ $('go').onclick = async ()=>{
     let side = 0, lastStep = 0, pace = 0, hips = null, jumpWait = 0, lastT = -1, sent = 0;
     const loop = ()=>{
       requestAnimationFrame(loop);
-      const v = $('v'), now = performance.now(); if(v.currentTime===lastT || now-sent<60) return;
+      const v = $('v'), now = performance.now(); if(v.currentTime===lastT || now-sent<40) return;
       lastT = v.currentTime; sent = now;
+      if(turn ^= 1){                          // hands and body take turns, so the phone stays quick
+        const h = handModel.detectForVideo(v,now); nHands = h.landmarks.length;
+        if(ready) ws.send(JSON.stringify({k:'hands',list:h.landmarks.map((lm,n)=>({lm:lm.map(q=>[+q.x.toFixed(3),+q.y.toFixed(3)]),w:h.worldLandmarks[n].map(q=>[+q.x.toFixed(3),+q.y.toFixed(3),+q.z.toFixed(3)])}))}));
+        return;
+      }
       const res = model.detectForVideo(v,now), p = res.landmarks[0]; model.world = res.worldLandmarks[0];
       const seen = p && [23,24,25,26].every(i=>p[i].visibility>0.5);
       let jump = false;
@@ -41,7 +49,7 @@ $('go').onclick = async ()=>{
       } else hips = null;
       const walk = seen && now-lastStep<650 ? pace : 0;
       if(ready) ws.send(JSON.stringify({k:'legs',walk,jump,...(model.world?poseInfo(model.world):{})}));
-      say(!ready?'VR phone ka wait...':!seen?'Hips aur ghutne camera mein dikhao':walk?'Chal rahe ho 🏃':'Ready ✅');
+      say(!ready?'VR phone ka wait...':!seen&&nHands?'Haath dikh rahe hain ✋':!seen?'Hips aur ghutne camera mein dikhao':walk?'Chal rahe ho 🏃':'Ready ✅');
     };
     loop();
   }catch(e){ say('Error: '+e.message+'. Page reload karo.'); }

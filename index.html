@@ -937,7 +937,7 @@ function track(){
   for(const [n,f] of slots){
     const h = hands[n];
     const fresh = !h.goal || start-h.seenAt>350, gap = clamp((start-h.seenAt)/1000,0.01,0.1);
-    h.seenAt = start; h.centre = {x:f.x,y:f.y};
+    h.seenAt = h.vrAt = start; h.centre = {x:f.x,y:f.y};
     const raw = f.lm.map(q=>{
       const depth = 1+q.z*vw*s/W*hx*0.35;
       return V((q.x-0.5)*vw*s/W*hx*depth, -(q.y-0.5)*vh*s/innerHeight*hy*depth, -depth);
@@ -1301,7 +1301,7 @@ $('legsBtn').onclick = ()=>{
       const d = JSON.parse(e.data);
       if(d.k==='ready') label(code+' ✓');
       if(d.k==='left') label(code);
-      if(d.k==='legs'){ legCam.walk = Math.max(0,Math.min(1.8,Number(d.walk)||0)); legCam.seen = performance.now(); legCam.arms = d.arms; legCam.f = d.f; if(d.jump) handJump(); }
+      if(d.k==='hands') takeHands(d.list); if(d.k==='legs'){ legCam.walk = Math.max(0,Math.min(1.8,Number(d.walk)||0)); legCam.seen = performance.now(); legCam.arms = d.arms; legCam.f = d.f; legCam.feet = d.feet; if(d.jump) handJump(); }
     };
     ws.onclose = ()=>{ label(code+' …'); setTimeout(connect,2000); };
   };
@@ -1650,7 +1650,7 @@ function limbDirs(){
 const goalQ = new THREE.Quaternion();
 let fingerModel = null, fingerBusy = false, fingerLast = 0;
 function trackFingers(now){                          // body mode: real finger tracking while online
-  if(!mocap.on || !roomConn?.open || !mocap.pose || !videoReady() || now-fingerLast<120) return;
+  if(!mocap.on || !videoReady() || now-fingerLast<120) return;
   if(!fingerModel){
     if(fingerBusy) return; fingerBusy = true;
     loadModel('HandLandmarker','hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',{numHands:2})
@@ -1661,10 +1661,35 @@ function trackFingers(now){                          // body mode: real finger t
   let res; try{ res = fingerModel.detectForVideo(video,performance.now()); }catch(e){ return; }
   mocap.fingers ||= [null,null];
   res.landmarks.forEach((lm,n)=>{
+    takeHands([{lm:lm.map(q=>[q.x,q.y]),w:res.worldLandmarks[n].map(q=>[q.x,q.y,q.z])}],true);
+    if(!mocap.pose) return;
     const far = j => Math.hypot(lm[0].x-mocap.pose[j].x,lm[0].y-mocap.pose[j].y), i = far(16)<far(15)?0:1;
     if(far(i?15:16)>0.2) return;
     const w = res.worldLandmarks[n], o = w[0];
     mocap.fingers[i] = {t:now,p:w.flatMap(q=>[+(q.x-o.x).toFixed(3),+(o.y-q.y).toFixed(3),+(o.z-q.z).toFixed(3)])};
+  });
+}
+// hands seen by the leg phone (or the body camera) drive the same real hands as the VR camera
+const extHand = [null,null];
+function takeHands(list,one){
+  if(!Array.isArray(list)) return;
+  for(const f of list.slice(0,2)){
+    if(f?.lm?.length!==21 || f.w?.length!==21) continue;
+    const other = !one && list.length>1 ? list[list[0]===f?1:0] : null;
+    const n = (other ? f.lm[0][0]<other.lm[0][0] : f.lm[0][0]<0.5) ? 1 : 0;   // camera faces you: its left is your right
+    extHand[n] = {...f,t:performance.now()};
+  }
+}
+function feedHands(now){
+  const tan = Math.tan(THREE.MathUtils.degToRad(37.5)), up = V(0,1,0), eye = pos.clone().add(thirdOffset());
+  hands.forEach((h,n)=>{
+    const d = extHand[n]; if(!d || now-d.t>450 || now-(h.vrAt||-1e9)<450) return;
+    const o = d.w[0], at = V((0.5-d.lm[0][0])*1.3, -0.45+(0.6-d.lm[0][1])*1.1, -0.55);
+    h.goal = d.w.map(q=>V(at.x-(q[0]-o[0])*1.3, at.y-(q[1]-o[1])*1.3, at.z+(q[2]-o[2])*1.3).applyAxisAngle(up,me.yaw).add(eye).applyMatrix4(cam.matrixWorldInverse));
+    h.seenAt = now; h.centre = null;
+    const tip = h.goal[9]; if(tip.z<-0.1 && !h.anchor) h.aim.set(clamp(tip.x/(-tip.z*tan*cam.aspect),-.95,.95), clamp(tip.y/(-tip.z*tan),-.95,.95));
+    if(h.read!==d.t){ h.read = d.t;
+      setSign(h,classify(d.w.map(q=>({x:q[0],y:q[1],z:q[2]})), d.lm.map(q=>({x:q[0],y:q[1],z:0})), h.sign)); }
   });
 }
 function friendExtras(a,r,dt){
@@ -1706,6 +1731,7 @@ function poseAvatar(dt){                            // turns you and records you
 }
 function thirdOffset(){                             // first person only: the camera is your eyes
   if(mode?.drive) return mode.offset();
+  if(mode===posedodge && posedodge.third) return V(0,0.3,3.2);
   return mode?.sport ? V(0,(mocap.lift||0)-(mocap.on?mocap.crouch*0.6:0),mode.back||0) : V();   // you duck and jump with your eyes too
 }
 
@@ -4272,40 +4298,86 @@ const MORE_MODES = {balloons,moles,basket,bricks,snake,hockey,space,flap,archery
 for(const [room,def] of Object.entries(MORE_ROOMS)) for(const [id] of def.games) MORE_MODES[id].room = room;
 
 // ---------- switching modes ----------
-// ---------- Pose Dodge: make the shape to get through the wall ----------
-const POSES = {                       // label, left arm, right arm, left foot, right foot (stick figure ends)
-  thin:['SQUEEZE: feet together, arms down',[105,150],[151,150],[118,235],[138,235]],
-  ll:['LEFT LEG UP',[80,130],[176,130],[75,185],[150,235]], rl:['RIGHT LEG UP',[80,130],[176,130],[106,235],[181,185]],
-  la:['LEFT ARM UP',[100,25],[165,150],[95,235],[161,235]], ra:['RIGHT ARM UP',[91,150],[156,25],[95,235],[161,235]],
-  out:['ARMS OUT',[45,95],[211,95],[95,235],[161,235]], duck:['DUCK DOWN',[75,170],[181,170],[80,235],[176,235]]};
-function poseWall(kind){
-  const c = document.createElement('canvas'); c.width = 256; c.height = 280; const g = c.getContext('2d');
-  const [label,la,ra,lf,rf] = POSES[kind], low = kind==='duck'?45:0;
-  g.fillStyle = 'rgba(30,40,90,.8)'; g.fillRect(0,0,256,280); g.strokeStyle = g.fillStyle = '#7dffb0'; g.lineWidth = 16; g.lineCap = 'round';
-  for(const [a,b] of [[[128,85+low],[128,155+low]],[[128,95+low],la],[[128,95+low],ra],[[128,155+low],lf],[[128,155+low],rf]]){ g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); }
-  g.beginPath(); g.arc(128,55+low,22,0,7); g.fill();
-  g.fillStyle = '#fff'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText(label,128,268,248);
-  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Mesh(new THREE.PlaneGeometry(2.4,2.6),new THREE.MeshBasicMaterial({map,transparent:true}));
+// ---------- Pose Dodge: fit your body through the gap ----------
+// targets: label, left hand, right hand, left foot, right foot (directions), duck
+const DN = [0,-1];
+const POSES = {
+  thin:['SQUEEZE THROUGH',DN,DN,DN,DN], ll:['LEFT LEG UP',DN,DN,[-.75,-.66],DN], rl:['RIGHT LEG UP',DN,DN,DN,[.75,-.66]],
+  la:['LEFT ARM UP',[-.2,1],DN,DN,DN], ra:['RIGHT ARM UP',DN,[.2,1],DN,DN], out:['ARMS OUT',[-1,0],[1,0],DN,DN],
+  duck:['DUCK DOWN',[-.7,-.7],[.7,-.7],[-.4,-.92],[.4,-.92],true]};
+const TOL = 0.35;
+function skeleton(dirs,duck){            // joints in metres: x sideways, y up from the floor
+  const drop = duck?0.35:0, hip = [0,0.9-drop], sh = [0,1.45-drop], head = [0,1.72-drop];
+  const end = (from,d,len) => { const n = Math.hypot(d[0],d[1])||1; return [from[0]+d[0]/n*len, Math.max(0.03,from[1]+d[1]/n*len)]; };
+  const shL = [-.2,sh[1]], shR = [.2,sh[1]], hipL = [-.11,hip[1]], hipR = [.11,hip[1]];
+  return {hip,sh,head,from:[shL,shR,hipL,hipR],ends:[end(shL,dirs[0],.65),end(shR,dirs[1],.65),end(hipL,dirs[2],.9),end(hipR,dirs[3],.9)]};
 }
-const posedodge = {sport:true,legs:true,back:0.3,scene:null,
-  build(){ const S = this.scene = newWorld(0x8fd3ff,25,70); part(S,0x6fc76a,30,0.2,70,0,-0.2,-25); part(S,0x55575c,3,0.05,60,0,-0.07,-22); },
-  start(){ sportStart(); this.clear(); this.score = 0; this.lives = 3; this.wait = 3; say('POSE DODGE! Copy the shape on the wall before it reaches you.'); },
-  clear(){ if(this.wall){ this.scene.remove(this.wall); this.wall.material.map.dispose(); this.wall.material.dispose(); this.wall.geometry.dispose(); this.wall = null; } },
-  pose(){ return legFresh() ? legCam.f : bodyReady() && mocap.world ? poseInfo(mocap.world).f : null; },
+function poseWall(kind){
+  const [label,a,b,c,d,duck] = POSES[kind], k = skeleton([a,b,c,d],duck);
+  const cv = document.createElement('canvas'); cv.width = 320; cv.height = 280; const g = cv.getContext('2d');
+  const X = p => [160+p[0]*100, 280-p[1]*100];
+  g.fillStyle = '#3949ab'; g.fillRect(0,0,320,280);
+  const shape = (colour,extra) => {
+    g.strokeStyle = g.fillStyle = colour; g.lineCap = 'round';
+    const line = (p,q,w) => { g.lineWidth = w+extra; g.beginPath(); g.moveTo(...X(p)); g.lineTo(...X(q)); g.stroke(); };
+    line(k.hip,k.sh,62); k.ends.forEach((e,i)=>{ line(k.sh,k.from[i<2?i:i],i<2?36:2); line(k.from[i],e,40); });
+    g.beginPath(); g.arc(...X(k.head),26+extra/2,0,7); g.fill();
+  };
+  shape('#ffeb3b',10);                               // yellow edge round the gap
+  g.globalCompositeOperation = 'destination-out'; shape('#000',0);
+  g.globalCompositeOperation = 'source-over'; g.fillStyle = '#fff'; g.font = 'bold 20px sans-serif'; g.textAlign = 'center'; g.fillText(label,160,24);
+  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2,2.8),new THREE.MeshBasicMaterial({map,transparent:true,side:THREE.DoubleSide}));
+  m.userData.target = k; return m;
+}
+const posedodge = {sport:true,legs:true,back:0.3,scene:null,third:true,
+  build(){
+    const S = this.scene = newWorld(0x8fd3ff,25,70); part(S,0x6fc76a,30,0.2,70,0,-0.2,-25); part(S,0x55575c,3.2,0.05,60,0,-0.07,-22);
+    const me = this.fig = new THREE.Group(); S.add(me);
+    me.mats = Array.from({length:6},()=>new THREE.MeshStandardMaterial({color:0xff8a00,transparent:true}));
+    const mesh = (geo,i) => { const x = new THREE.Mesh(geo,me.mats[i]); me.add(x); return x; };
+    me.limbs = [0,1,2,3].map(i=>({bone:mesh(tube,i),tip:mesh(ball,i)})); me.torso = mesh(tube,4); me.head = mesh(ball,5);
+  },
+  start(){ sportStart(); this.drop(); this.score = 0; this.lives = 3; this.wait = 2; this.shown = null;
+    button('👁 1st / 3rd person',()=>{ this.third = !this.third; });
+    say('POSE DODGE! Fit your body into the gap in the wall.'); },
+  drop(){ const w = this.wall; if(!w) return; this.scene.remove(w); w.material.map.dispose(); w.material.dispose(); w.geometry.dispose(); this.wall = null; },
+  pose(){
+    if(legFresh()) return legCam.arms && legCam.feet ? legCam : null;
+    return bodyReady() && mocap.world ? poseInfo(mocap.world) : null;
+  },
   update(dt){
-    standStill(0); const f = this.pose(); if(!f) return;
-    if(!this.wall){
-      if((this.wait-=dt)>0) return;
-      if(this.lives<=0){ this.score = 0; this.lives = 3; }
-      this.kind = pick(Object.keys(POSES)); this.wall = poseWall(this.kind); this.wall.position.set(0,1.3,-18); this.scene.add(this.wall); return;
+    standStill(0); const p = this.pose(); if(!p) return;
+    const dir = v => v && Math.hypot(v[0],v[1])>0.15 ? v : DN;
+    const want = [dir(p.arms[1]),dir(p.arms[0]),dir(p.feet[1]),dir(p.feet[0])], duck = !!p.f?.duck;
+    const me = this.shown = skeleton(want,duck), zP = this.third?0:-1.6;
+    let w = this.wall;
+    if((!w || w.userData.done) && (this.wait-=dt)<=0){          // the old wall goes only when the next comes
+      this.drop(); if(this.lives<=0){ this.lives = 3; this.score = 0; }
+      w = this.wall = poseWall(pick(Object.keys(POSES))); w.position.set(0,1.4,zP-14); this.scene.add(w); this.held = 0;
     }
-    this.wall.position.z += (4+Math.min(3,this.score*.15))*dt;
-    if(this.wall.position.z<-1.2) return;
-    if(f[this.kind]){ this.score++; sfx('coin'); this.wait = .8; }
-    else { this.lives--; sfx('lose'); this.wait = 1.5; say(POSES[this.kind][0]);
-      if(this.lives<=0){ win(this.score*3); say('Game over! Walls passed: '+this.score); this.wait = 5; } }
-    this.clear();
+    let bad = [false,false,false,false], wrongDuck = false;
+    if(w && !w.userData.done){
+      const k = w.userData.target, kind = Object.values(POSES), far = (e,t) => Math.hypot(e[0]-t[0],e[1]-t[1]);
+      bad = me.ends.map((e,i)=>far(e,k.ends[i])>TOL); wrongDuck = Math.abs(me.head[1]-k.head[1])>0.1;
+      const fits = !wrongDuck && !bad.includes(true), stop = zP-0.2, z = w.position.z;
+      if(z<stop) w.position.z = Math.min(stop,z+(4+Math.min(3,this.score*.15))*dt);
+      else if(fits || w.userData.inside){                       // in the gap: the edges hold your limbs
+        w.userData.inside = true; w.position.z += 1.6*dt;
+        if(w.position.z<zP+0.25) me.ends = me.ends.map((e,i)=>{ const d = far(e,k.ends[i]), t = k.ends[i]; return d>TOL ? [t[0]+(e[0]-t[0])*TOL/d, t[1]+(e[1]-t[1])*TOL/d] : e; });
+        if(w.position.z>zP+1.2){ w.userData.done = true; w.material.opacity = .25; this.score++; this.wait = 1.5; sfx('coin'); }
+      } else if((this.held+=dt)>5){                             // too slow: the wall goes back and tries again
+        this.held = 0; this.lives--; sfx('lose'); w.position.z = zP-14;
+        if(this.lives<=0){ win(this.score*3); say('Game over! Walls passed: '+this.score); w.userData.done = true; this.drop(); this.wait = 4; }
+      }
+    }
+    this.draw(me,zP,bad,wrongDuck,w && !w.userData.done && w.position.z>=zP-0.25);
+  },
+  draw(k,z,bad,wrongDuck,touching){
+    const f = this.fig, at = p => V(p[0],p[1],z);
+    f.mats.forEach((m,i)=>{ m.color.set(touching && (i<4?bad[i]:wrongDuck) ? 0xe53935 : 0xff8a00); m.opacity = this.third?1:.75; });
+    f.limbs.forEach((l,i)=>{ between(l.bone,at(k.from[i]),at(k.ends[i]),i<2?.07:.09); l.tip.position.copy(at(k.ends[i])); l.tip.scale.setScalar(i<2?.09:.11); });
+    between(f.torso,at(k.hip),at(k.sh),.17); f.head.position.copy(at(k.head)); f.head.scale.setScalar(.16);
   },
   status(){ return this.pose() ? '🤸 '+this.score+'   ❤️ '+this.lives : 'Connect the leg phone or turn Body mode ON'; }
 };
@@ -5857,7 +5929,7 @@ function drawScreenHands(dt){
   const wide = clamp(handCam.aspect/1.8,.42,1);
   screenHands.forEach((a,i)=>{
     const fromLegs = !mocap.on && legFresh() && !!legCam.arms?.[i] && performance.now()-hands[i===0?1:0].seenAt>450;
-    a.group.visible = !!place && (mocap.on || fromLegs) && mode!==cars && !noHands();
+    a.group.visible = !!place && mocap.on && !!(mode?.gloveColor || mode?.handsAt) && !noHands();
     if(!a.group.visible) return;
     const wi = i===0?16:15, si = i===0?12:11, goal = a.goal, world = held?.[i];
     // arms are fixed to your body, not the screen: look down and they are already there
@@ -5889,7 +5961,7 @@ const me = (()=>{
 })();
 function drawMyBody(dt){
   const scn = worldNow(); if(me.group.parent!==scn) scn.add(me.group);
-  me.group.visible = !!place && mode!==cars;
+  me.group.visible = !!place && mode!==cars && mode!==posedodge;
   if(!me.group.visible) return;
   const col = lookColours(); me.shirt.color.set(col.c); me.pants.color.set(col.p); me.shoe.color.set(col.b);
   const eye = pos.clone().add(thirdOffset());
@@ -6183,7 +6255,7 @@ let last = performance.now(), shownInfo = '';
 renderer.setAnimationLoop(now=>{
   const dt = clamp((now-last)/1000,0,0.05); last = now;
   if(!place) return tvFrame(now);
-  if(mocap.on){ trackBody(); } else { track(); } dropLostHands(); handGestures(now);
+  if(mocap.on){ trackBody(); } else { track(); } feedHands(now); dropLostHands(); handGestures(now);
   look(); cam.updateMatrixWorld();
   try{
     if(Net.on && roomConn?.open) remoteState = Net.sample() || remoteState;
@@ -6201,7 +6273,7 @@ renderer.setAnimationLoop(now=>{
     if(h.cross.style.display!=='none') h.cross.style.left = (h.aim.x+1)*50+'%', h.cross.style.top = (1-h.aim.y)*50+'%';
   }
   poseAvatar(dt);
-  if(mocap.on || mode===cars || mode?.split) for(const h of hands){ h.group.visible = false; h.cross.style.display = 'none'; }
+  if(mode===cars || mode?.split) for(const h of hands){ h.group.visible = false; h.cross.style.display = 'none'; }
   if(mode===lightsGame) gun.visible = true;
   if(noHands() || (!mocap.on && legFresh())) for(const h of hands) if(noHands() || performance.now()-h.seenAt>450) h.group.visible = false;
   drawScreenHands(dt); drawMyBody(dt); showFriend(dt);
