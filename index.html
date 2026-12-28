@@ -142,7 +142,7 @@ function shadowsFor(world,eye,size){
     list.forEach(m=>addPBR(m,!!o.geometry.attributes.uv));
   });
   const sun = u.sun; if(!sun) return;
-  if(place==='mode' && mode?.sport){ sun.castShadow = false; return; }
+  if(mocap.on || (place==='mode' && (mode?.sport || mode?.split))){ sun.castShadow = false; return; }
   if(!sun.castShadow){
     sun.castShadow = true; sun.shadow.mapSize.set(1024,1024); sun.shadow.bias = -0.0004; sun.shadow.normalBias = size>5?0.06:0.004;
     const c = sun.shadow.camera; c.left = c.bottom = -size; c.right = c.top = size; c.near = size*0.1; c.far = size*6; c.updateProjectionMatrix();
@@ -1077,6 +1077,8 @@ async function setVR(on){
 $('vr').onclick = ()=>setVR(!vr);
 function goBack(){ if(place==='mode' && sub==='hotel') return say('You are in the hotel. Use 📱 for games.'); teleport(); if(place==='mode') enterModeRoom(roomOf(sub)); else if(place==='game') enterRoom(game); else enterHub(); }
 function drawViews(){
+  const sharp = Math.min(devicePixelRatio, mocap.on || mode?.sport || mode?.split ? 0.85 : 1.2);
+  if(renderer.getPixelRatio()!==sharp){ renderer.setPixelRatio(sharp); resize(); }
   if(place==='mode' && mode?.split) return duoViews();
   const w = viewWidth(), h = innerHeight, world = worldNow();
   const right = V(1,0,0).applyQuaternion(cam.quaternion).multiplyScalar(0.032*G.eye/2);
@@ -1657,7 +1659,7 @@ function limbDirs(){
 const goalQ = new THREE.Quaternion();
 let fingerModel = null, fingerBusy = false, fingerLast = 0;
 function trackFingers(now){                          // body mode: real finger tracking while online
-  if(!mocap.on || !videoReady() || now-fingerLast<120) return;
+  if(!mocap.on || mode?.sport || !videoReady() || now-fingerLast<250) return;
   if(!fingerModel){
     if(fingerBusy) return; fingerBusy = true;
     loadModel('HandLandmarker','hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',{numHands:2})
