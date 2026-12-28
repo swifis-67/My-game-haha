@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>2 Players</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:system-ui,sans-serif}
+#game{width:100%;height:100%;display:block}
+#bar{position:fixed;left:0;right:0;bottom:4px;display:flex;gap:5px;justify-content:center;flex-wrap:wrap;align-items:center}
+button,input{border:2px solid #fff;border-radius:12px;background:#1d2344dd;color:#fff;font:700 13px system-ui;padding:8px 10px}
+input{width:76px;text-align:center}
+#cam{position:fixed;left:50%;top:22%;width:110px;transform:translateX(-50%);border:2px solid #fff;border-radius:8px;opacity:.85}
+#status{position:fixed;left:0;right:0;bottom:48px;text-align:center;font-size:12px;text-shadow:0 0 4px #000;pointer-events:none}
+#menu{background:#101735;position:fixed;left:6px;right:6px;top:8px;bottom:70px;display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));grid-auto-rows:52px;gap:6px;overflow:auto}
+#menu button{font-size:13px}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="cam" width="240" height="180"></canvas>
+<video id="video" playsinline muted style="position:fixed;width:1px;height:1px;opacity:0"></video>
+<div id="menu"></div>
+<div id="status">Stand the phone sideways. Both players stand 2-3 metres back, side by side.</div>
+<div id="bar">
+  <button id="games">🎮 Games</button>
+  <input id="code" maxlength="4" inputmode="numeric" placeholder="TV code"><button id="tv">📺 TV</button>
+  <button id="back">⬅ Main game</button>
+</div>
+<script src="two-draw.js"></script>
+<script type="module">
+const $ = id => document.getElementById(id);
+const VISION = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const video = $('video'), canvas = $('game'), g = canvas.getContext('2d'), camG = $('cam').getContext('2d');
+let model = null, loading = false, audio = null, lastVideo = -1, conn = null, peer = null, sent = 0;
+const status = t => $('status').textContent = t;
+const rand = (a,b) => a+Math.random()*(b-a);
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const clamp = (n,a,b) => Math.max(a,Math.min(b,n));
+function beep(f,d=0.12){ try{ const o = audio.createOscillator(), a = audio.createGain(); o.frequency.value = f; a.gain.value = 0.1; o.connect(a).connect(audio.destination); o.start(); o.stop(audio.currentTime+d); }catch(e){} }
+
+// s is everything the screen (and the TV) needs to draw
+const s = {game:null,phase:'menu',msg:'',scroll:0,t:0,p:[{},{}]};
+// what the camera knows about each player. swing, punch, kick and jumped are true for one frame only
+const inp = [0,1].map(()=>({seen:false,x:0,jump:false,duck:false,jumped:false,steps:[],hands:[{x:.6,y:-1},{x:-.6,y:-1}],swing:null,punch:false,kick:false,up:false}));
+const mem = [{},{}];
+let clock = 0, count = 0, G = null, V = {};
+
+// ================= camera: one camera, two players =================
+async function camera(){
+  if(model || loading) return;
+  loading = true;
+  try{
+    status('Starting camera...');
+    video.srcObject = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}}});
+    await video.play();
+    status('Loading body tracking for 2 players...');
+    const {PoseLandmarker,FilesetResolver} = await import(VISION+'/vision_bundle.mjs');
+    const files = await FilesetResolver.forVisionTasks(VISION+'/wasm');
+    const make = delegate => PoseLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate},runningMode:'VIDEO',numPoses:2});
+    model = await make('GPU').catch(()=>make('CPU'));
+    status('Stand side by side, 2-3 metres back.');
+  }catch(err){ status('Camera problem: '+err.message+'. Tap a game to try again.'); }
+  loading = false;
+}
+function read(poses,worlds,now){
+  // the picture is mirrored, so the player on your left side of the TV is P1
+  const people = poses.map((lm,n)=>({lm,w:worlds?.[n],x:1-(lm[11].x+lm[12].x)/2})).sort((a,b)=>a.x-b.x);
+  const found = [null,null];
+  if(people.length>1){ found[0] = people[0]; found[1] = people.at(-1); }
+  else if(people.length) found[people[0].x<0.5?0:1] = people[0];
+  found.forEach((f,i)=>{
+    const o = inp[i], m = mem[i];
+    o.seen = !!f;
+    if(!f){ o.duck = o.jump = o.up = false; o.steps = []; m.hist = null; return; }
+    const lm = f.lm, ratio = (video.videoHeight||480)/(video.videoWidth||640);
+    const shy = (lm[11].y+lm[12].y)/2, x = f.x, y = shy*ratio;
+    const u = Math.max(0.03,Math.hypot(lm[11].x-lm[12].x,(lm[11].y-lm[12].y)*ratio));
+    if(!m.base || s.phase==='count') m.base = {x,y,u};
+    const base = m.base, dx = (x-base.x)/base.u, dy = (y-base.y)/base.u;
+    const jump = dy<-0.28; if(jump && !o.jump) o.jumped = true;
+    o.jump = jump; o.duck = dy>0.5; o.x = dx;
+    if(Math.abs(dy)<0.15) base.y += (y-base.y)*0.02;
+    const see = n => (lm[n].visibility??1)>0.5;
+    // running on the spot: knees (or arms) take turns going up
+    let d = 0;
+    if(see(25) && see(26)) d = (lm[25].y-lm[26].y)*ratio/u;
+    if(Math.abs(d)<0.15 && see(15) && see(16)) d = (lm[15].y-lm[16].y)*ratio/u/2;
+    const side = d>0.15?1:d<-0.15?-1:0;
+    if(side && side!==m.side){ if(m.side && now-(m.stepAt||0)>110){ m.stepAt = now; o.steps.push(now); } m.side = side; }
+    // hands: in shoulder widths, x + = right side of the screen, y + = up
+    m.hist ||= [[],[]];
+    [[16,12],[15,11]].forEach(([wi,si],n)=>{
+      if(!see(wi)){ m.hist[n].length = 0; return; }
+      const shx = 1-(lm[11].x+lm[12].x)/2;
+      o.hands[n] = {x:((1-lm[wi].x)-shx)/u, y:(shy-lm[wi].y)*ratio/u};
+      const reach = f.w ? f.w[si].z-f.w[wi].z : 0;
+      const cur = {t:now, x:(lm[si].x-lm[wi].x)/u, y:(lm[si].y-lm[wi].y)*ratio/u, r:reach}, h = m.hist[n];
+      while(h.length && now-h[0].t>400) h.shift();
+      const old = h.find(a=>now-a.t<170);
+      if(old && now-old.t>=50){
+        const gap = (now-old.t)/1000, vx = (cur.x-old.x)/gap, vy = (cur.y-old.y)/gap, sp = Math.hypot(vx,vy,(cur.r-old.r)*2/gap);
+        if(sp>4.5 && now>(m.swingNext||0)){ m.swingNext = now+350; o.swing = {vx,vy,s:sp,hand:n}; }
+      }
+      // a punch is a hand pushed quickly towards the camera
+      if(h.length && reach>0.2 && reach-Math.min(...h.map(a=>a.r))>0.12 && now>(m.punchNext||0)){ m.punchNext = now+450; o.punch = true; }
+      h.push(cur);
+    });
+    const feet = [27,28].map(n=>({x:lm[n].x,y:lm[n].y*ratio,see:see(n)}));
+    if(m.feet && now-m.feet.t<250 && feet.some((q,n)=>q.see && Math.hypot(q.x-m.feet.p[n].x,q.y-m.feet.p[n].y)/u/((now-m.feet.t)/1000)>2.6) && now>(m.kickNext||0)){ m.kickNext = now+900; o.kick = true; }
+    m.feet = {t:now,p:feet};
+    o.up = lm[15].y<lm[0].y && lm[16].y<lm[0].y;
+  });
+}
+function track(now){
+  if(!model || video.readyState<2 || video.currentTime===lastVideo) return;
+  lastVideo = video.currentTime;
+  let res; try{ res = model.detectForVideo(video,now); }catch(e){ return; }
+  camG.save(); camG.translate(240,0); camG.scale(-1,1); camG.drawImage(video,0,0,240,180); camG.restore();
+  res.landmarks.forEach(lm=>{ camG.fillStyle = '#0f8'; for(const n of [0,11,12,15,16,23,24,25,26]) camG.fillRect((1-lm[n].x)*240-3,lm[n].y*180-3,6,6); });
+  read(res.landmarks,res.worldLandmarks,now);
+}
+
+// ================= games =================
+const runOf = i => { const now = performance.now(); inp[i].steps = inp[i].steps.filter(t=>now-t<1200); return clamp(inp[i].steps.length/4,0,1); };
+const each = fn => s.p.forEach((p,i)=>fn(p,i,inp[i]));
+const activeHand = o => o.hands[0].y>=o.hands[1].y ? 0 : 1;
+const aimOf = o => { const n = activeHand(o), h = o.hands[n]; return {x:clamp((h.x-(n?-.6:.6))/1.1,-1,1), y:clamp((h.y+.1)/1.2,-1,1)}; };
+const say = (p,text) => { p.note = text; p.noteT = 1.2; };
+function finish(text){
+  s.phase = 'over'; clock = 0; s.msg = text+'\nBoth raise both hands to play again'; beep(880,0.6);
+}
+// the better score wins. low = smaller number is better
+function compare(a,b,low){
+  if(a===b) return finish('DRAW!');
+  finish('PLAYER '+((low?a<b:a>b)?1:2)+' WINS!');
+}
+
+// ---------- running down a road: dodge, hurdles, skiing, wake, US football ----------
+function road(kind){
+  const timed = kind==='ski'||kind==='wake';
+  return {
+    init(){ each(p=>Object.assign(p,{lane:0,jump:false,duck:false,lives:3,score:0,dist:0,speed:0,step:0,obs:[],next:20})); V.spawn = 1; s.time = 45; },
+    update(dt){
+      s.scroll += dt*(timed?6:kind==='dodge'?3:(s.p[0].speed+s.p[1].speed)/6);
+      let fresh = null;
+      if(kind!=='hurdles' && (V.spawn-=dt)<=0){
+        V.spawn = kind==='dodge'?Math.max(1.5,2.6-clock*.015):1.3;
+        const type = kind==='dodge' ? pick(['jump','duck','wall']) : kind==='gridiron' ? 'tackle' : pick(['gate','gate','rock',kind==='wake'?'ramp':'tree']);
+        fresh = {z:1,type,lane:pick([-1,0,1])};                    // both players get the same one
+      }
+      each((p,i,o)=>{
+        p.jump = o.jump; p.duck = o.duck; p.lane = o.x<-.45?-1:o.x>.45?1:0;
+        if(o.steps.length>p.seenSteps) p.step++; p.seenSteps = o.steps.length;
+        if(kind==='hurdles'||kind==='gridiron'){
+          p.speed += (runOf(i)*9-p.speed)*Math.min(1,dt*2); p.dist += p.speed*dt;
+          if(kind==='hurdles' && p.next<100 && (p.next-p.dist)/18<1 && !p.obs.some(q=>q.at===p.next)) p.obs.push({z:1,at:p.next,type:'jump',lane:0});
+        }
+        if(fresh && p.lives>0) p.obs.push({...fresh});
+        for(const q of p.obs){
+          q.z = q.at ? (q.at-p.dist)/18 : q.z-dt*(kind==='dodge'?Math.min(.75,.42+clock*.005):kind==='gridiron'?.3+p.speed*.04:.55);
+          if(q.z<.12 && q.z>-.02){
+            const same = p.lane===q.lane;
+            if(q.type==='jump') q.ok ||= p.jump;
+            else if(q.type==='duck') q.ok ||= p.duck;
+            else if(q.type==='gate'||q.type==='ramp') q.ok ||= same;
+            else q.ok = !same || (p.jump && q.type!=='tree');
+          }
+          if(!q.done && q.z<=0){
+            q.done = true;
+            const bonus = q.type==='gate'||q.type==='ramp';
+            if(q.ok){ p.score += q.type==='ramp'?15:10; beep(760); }
+            else if(!bonus){
+              beep(150,.3);
+              if(kind==='dodge') p.lives--; else if(timed) p.score = Math.max(0,p.score-10); else p.speed *= .2;
+              say(p,kind==='gridiron'?'TACKLED!':'OUCH!');
+              if(kind==='gridiron') p.dist = Math.max(0,p.dist-6);
+            }
+            if(q.at) p.next += 20;
+          }
+        }
+        p.obs = p.obs.filter(q=>q.z>-.2);
+        if(p.lives<=0) p.obs = [];
+      });
+      const [a,b] = s.p;
+      if(kind==='dodge' && (a.lives<=0||b.lives<=0)) compare(a.lives,b.lives);
+      else if(timed && (s.time-=dt)<=0) compare(a.score,b.score);
+      else if((kind==='hurdles'||kind==='gridiron') && (a.dist>=100||b.dist>=100)) compare(Math.min(100,a.dist),Math.min(100,b.dist));
+    }
+  };
+}
+
+// ---------- races: sprint, swimming, climbing ----------
+function race(kind,goal){
+  return {
+    init(){ s.goal = goal; each(p=>Object.assign(p,{dist:0,speed:0,up:[false,false],arm:[0,0]})); },
+    update(dt){
+      each((p,i,o)=>{
+        if(kind==='sprint') p.speed += (runOf(i)*9-p.speed)*Math.min(1,dt*2);
+        else {
+          o.hands.forEach((h,n)=>{
+            p.arm[n] = +clamp(h.y,-1.5,1.5).toFixed(2);
+            if(h.y>.6) p.up[n] = true;
+            else if(p.up[n] && h.y<0){ p.up[n] = false; beep(400+n*80,.05); if(kind==='swim') p.speed = Math.min(5,p.speed+1.4); else p.dist += 1.2; }
+          });
+          if(kind==='swim') p.speed *= Math.exp(-.6*dt);
+        }
+        if(kind!=='climb') p.dist += p.speed*dt;
+      });
+      const [a,b] = s.p;
+      if(a.dist>=goal||b.dist>=goal) compare(Math.min(goal,a.dist),Math.min(goal,b.dist));
+    }
+  };
+}
+
+// ---------- long jump, javelin, discus ----------
+function field(kind){
+  return {
+    init(){ each(p=>Object.assign(p,{speed:0,run:0,tries:3,best:0,fly:0,power:0,last:0,wait:0})); },
+    update(dt){
+      each((p,i,o)=>{
+        if(p.wait>0){ if((p.wait-=dt)<=0){ p.run = 0; p.speed = 0; p.fly = 0; p.power = 0; } else p.fly = Math.min(1,p.fly+dt); return; }
+        if(p.tries<=0) return;
+        const done = m => { p.tries--; p.last = m; p.best = Math.max(p.best,m); p.wait = 2.2; p.fly = 0.01; say(p,m?m.toFixed(1)+' m':'FOUL!'); beep(m?800:150,.3); };
+        if(kind==='discus'){
+          p.power = Math.max(0,p.power-dt*8);
+          if(o.swing){ if(p.power>60) done(+(15+p.power*.25+o.swing.s).toFixed(1)); else p.power = Math.min(100,p.power+22); }
+          return;
+        }
+        p.speed += (runOf(i)*9-p.speed)*Math.min(1,dt*2); p.run += p.speed*dt;      // the line is at 20
+        const go = kind==='longjump' ? o.jumped : !!o.swing;
+        if(go && p.speed>2 && p.run<=20.5) done(kind==='longjump' ? +Math.max(.5,p.speed*.85-(20-p.run)*.3).toFixed(1) : +(10+p.speed*3+Math.min(15,o.swing.s)).toFixed(1));
+        else if(p.run>21) done(0);
+      });
+      const [a,b] = s.p;
+      if(s.p.every(p=>p.tries<=0 && p.wait<=0)) compare(a.best,b.best);
+    }
+  };
+}
+
+// ---------- aiming: fruit, target shooting, darts, goalkeeper ----------
+function targets(kind){
+  return {
+    init(){ each(p=>Object.assign(p,{score:0,items:[],left:kind==='darts'?6:0,cool:0,aim:{x:0,y:0},hands:[{x:.3,y:-.6},{x:-.3,y:-.6}],marks:[]})); V.spawn = 1; s.time = kind==='fruit'||kind==='shooting'?40:0; s.shots = 0; },
+    update(dt){
+      let fresh = null;
+      if(kind!=='darts' && (V.spawn-=dt)<=0){
+        if(kind==='fruit'){ V.spawn = .9; fresh = {x:rand(-.7,.7),y:-1.1,vx:rand(-.2,.2),vy:rand(1.9,2.3),bad:Math.random()<.18,hue:Math.floor(rand(0,360))}; }
+        if(kind==='shooting'){ V.spawn = 1; fresh = {x:rand(-.8,.8),y:rand(-.5,.7),bad:Math.random()<.18,age:0}; }
+        if(kind==='keeper' && s.shots<10){ V.spawn = 2.6; s.shots++; fresh = {x:pick([-.75,0,.75]),y:pick([-.3,.55]),age:0}; }
+      }
+      each((p,i,o)=>{
+        p.aim = aimOf(o);
+        p.hands = o.hands.map(h=>({x:+clamp(h.x/2,-1,1).toFixed(2),y:+clamp(h.y/1.7,-1,1).toFixed(2)}));
+        if(fresh) p.items.push({...fresh});
+        p.cool -= dt;
+        const fire = o.punch || o.swing;
+        if(kind==='darts' && fire && p.cool<=0 && p.left>0){
+          p.cool = 1; p.left--; const x = p.aim.x+rand(-.08,.08), y = p.aim.y+rand(-.08,.08), d = Math.hypot(x,y);
+          const pts = d<.1?50:d<.22?25:d<.4?18:d<.6?12:d<.8?8:0; p.score += pts; p.marks.push({x,y}); say(p,pts?'+'+pts:'MISS'); beep(300+pts*12);
+        }
+        if(kind==='shooting' && fire && p.cool<=0){
+          p.cool = .5; beep(220,.05);
+          const n = p.items.findIndex(q=>Math.hypot(q.x-p.aim.x,q.y-p.aim.y)<.3);
+          if(n>=0){ p.score += p.items[n].bad?-5:3; say(p,p.items[n].bad?'BLUE! -5':'HIT'); p.items.splice(n,1); beep(800); }
+        }
+        for(let n=p.items.length-1;n>=0;n--){
+          const q = p.items[n];
+          if(kind==='fruit'){
+            q.x += q.vx*dt; q.y += q.vy*dt; q.vy -= 1.7*dt;
+            const cut = p.hands.some((h,k)=>{ const last = p.old?.[k]; return last && Math.hypot(h.x-last.x,h.y-last.y)/Math.max(dt,.001)>.7 && Math.hypot(h.x-q.x,h.y-q.y)<.25; });
+            if(cut){ p.score += q.bad?-5:1; say(p,q.bad?'BOMB! -5':'+1'); beep(q.bad?120:700); p.items.splice(n,1); }
+            else if(q.y<-1.3) p.items.splice(n,1);
+          } else if(kind==='shooting'){ if((q.age+=dt)>3) p.items.splice(n,1); }
+          else if((q.age+=dt)>=1.7){
+            const saved = p.hands.some(h=>Math.hypot(h.x-q.x,h.y-q.y)<.38) || (q.y<0 && Math.abs(clamp(o.x*.9,-.9,.9)-q.x)<.3);
+            if(saved){ p.score++; say(p,'SAVE!'); beep(800); } else { say(p,'GOAL'); beep(150,.3); }
+            p.items.splice(n,1);
+          }
+        }
+        p.old = p.hands;
+        p.body = +clamp(o.x*.9,-.9,.9).toFixed(2);
+      });
+      const [a,b] = s.p;
+      if(s.time>0 && (s.time-=dt)<=0) compare(a.score,b.score);
+      if(kind==='darts' && a.left===0 && b.left===0 && a.cool<0 && b.cool<0) compare(a.score,b.score);
+      if(kind==='keeper' && s.shots>=10 && !a.items.length && !b.items.length && V.spawn<=0) compare(a.score,b.score);
+    }
+  };
+}
+
+// ---------- bowling, golf, baseball ----------
+function swingGame(kind){
+  const total = kind==='golf'?3:kind==='bowling'?5:8;
+  return {
+    init(){ each(p=>Object.assign(p,{score:0,left:total,x:0,t:0,flying:false,far:kind==='golf'?Math.round(rand(40,90)):0,hit:0,pins:10,pitch:0,wait:1.5})); },
+    update(dt){
+      each((p,i,o)=>{
+        if(kind==='bowling' && !p.flying) p.x = +clamp(o.x*.8,-1,1).toFixed(2);
+        if(p.left<=0 && !p.flying) return;
+        if(kind==='baseball'){
+          if(!p.flying){ if((p.wait-=dt)<=0){ p.flying = true; p.t = 0; p.hit = 0; V['b'+i] = rand(1,1.7); beep(300,.05); } return; }
+          p.t += dt/(p.hit?1.4:V['b'+i]);
+          if(!p.hit && o.swing && Math.abs(p.t-1)<.2){ p.hit = Math.round((1-Math.abs(p.t-1)*3)*(50+Math.min(20,o.swing.s)*4)); p.t = 0; p.score += p.hit; say(p,p.hit>80?'HOME RUN! '+p.hit+' m':p.hit+' m'); beep(900,.2); }
+          else if(p.t>(p.hit?1:1.25)){ if(!p.hit) say(p,'STRIKE!'); p.flying = false; p.left--; p.wait = 1.6; p.hit = 0; }
+          return;
+        }
+        if(!p.flying){
+          if((p.wait-=dt)<=0 && o.swing){ p.flying = true; p.t = 0; p.hit = kind==='golf' ? Math.round(clamp((o.swing.s-4)*10+rand(-4,4),10,130)) : o.swing.s; beep(400,.15); }
+          return;
+        }
+        p.t += dt/1.3;
+        if(p.t<1) return;
+        if(kind==='bowling'){
+          const miss = Math.abs(p.x), pins = miss>.85?0:miss<.12?pick([10,10,9]):Math.max(1,Math.round(10-miss*9+rand(-1,1)));
+          p.pins = 10-pins; p.score += pins; say(p,pins===10?'STRIKE!':pins+' pins');
+        } else {
+          const off = Math.abs(p.hit-p.far), pts = Math.max(0,100-off*3); p.score += pts; say(p,p.hit+' m  +'+pts);
+          p.far = Math.round(rand(40,90));
+        }
+        beep(700,.2); p.flying = false; p.left--; p.wait = 1.6;
+      });
+      const [a,b] = s.p;
+      if(s.p.every(p=>p.left<=0 && !p.flying)) compare(a.score,b.score);
+    }
+  };
+}
+
+// ---------- tennis, table tennis, volleyball: hit the ball back to each other ----------
+function rally(kind){
+  const base = {tennis:1.7,pingpong:1.25,volley:2.2}[kind];
+  return {
+    init(){ each(p=>Object.assign(p,{score:0,swing:0,jump:false,x:0})); s.ball = {from:0,to:1,k:0,T:base+.4,live:false,smash:false}; V.wait = 1.2; V.server = 0; V.hits = 0; V.pressed = [9,9]; },
+    update(dt){
+      each((p,i,o)=>{
+        p.jump = o.jump; p.x = +clamp(o.x*.3,-.4,.4).toFixed(2); p.swing = Math.max(0,p.swing-dt*3);
+        V.pressed[i] += dt;
+        if(o.swing){ p.swing = 1; V.pressed[i] = 0; V['sw'+i] = o.swing; }
+      });
+      const b = s.ball;
+      if(!b.live){ if((V.wait-=dt)<=0){ Object.assign(b,{live:true,from:V.server,to:1-V.server,k:0,T:base+.4,smash:false}); V.hits = 0; beep(500); } return; }
+      b.k += dt/b.T;
+      const r = b.to;
+      if(b.k>.72 && V.pressed[r]<.28){                   // the receiver swung in time
+        const sw = V['sw'+r], smash = sw.s>9 || (kind==='volley' && s.p[r].jump);
+        V.hits++; V.pressed[r] = 9; beep(smash?900:650,.08);
+        Object.assign(b,{from:r,to:1-r,k:0,smash,T:Math.max(base*.5,base-V.hits*.04)*(smash?.7:1)});
+        if(smash) say(s.p[r],'SMASH!');
+      } else if(b.k>1.14){
+        const w = 1-r; s.p[w].score++; say(s.p[w],'POINT!'); say(s.p[r],'MISSED'); beep(200,.3);
+        b.live = false; V.server = r; V.wait = 1.4;
+        if(s.p[w].score>=5) finish('PLAYER '+(w+1)+' WINS!');
+      }
+    }
+  };
+}
+
+const boxing = {
+  init(){ each(p=>Object.assign(p,{hp:100,punch:0,guard:false,duck:false,hurt:0,x:0})); },
+  update(dt){
+    each((p,i,o)=>{
+      p.duck = o.duck; p.x = +clamp(o.x*.4,-.5,.5).toFixed(2);
+      p.punch = Math.max(0,p.punch-dt*4); p.hurt = Math.max(0,p.hurt-dt*3);
+      p.guard = !o.punch && p.punch<=0 && o.hands.every(h=>h.y>-.15 && Math.abs(h.x)<1);
+    });
+    each((p,i,o)=>{
+      if(!o.punch) return;
+      const q = s.p[1-i]; p.punch = 1; beep(250,.05);
+      if(q.guard) say(q,'BLOCK!'); else if(q.duck) say(q,'DODGE!'); else { q.hp -= 8; q.hurt = 1; say(p,'HIT!'); beep(120,.15); }
+    });
+    const [a,b] = s.p;
+    if(a.hp<=0||b.hp<=0) compare(Math.max(0,a.hp),Math.max(0,b.hp));
+  }
+};
+
+let kickerPick = 0;
+const penalty = {
+  init(){ each(p=>Object.assign(p,{score:0,shots:0,zone:0})); Object.assign(s,{fixed:false,kicker:0,flying:false,k:0,aim:0,dive:0}); V.wait = 2; },
+  update(dt){
+    each((p,i,o)=>{ p.zone = o.x<-.4?-1:o.x>.4?1:0; });
+    const kick = inp[s.kicker], keep = s.p[1-s.kicker];
+    if(!s.flying){
+      s.aim = s.p[s.kicker].zone;
+      if((V.wait-=dt)<=0 && (kick.swing||kick.kick)){ s.flying = true; s.k = 0; beep(350,.2); }
+      return;
+    }
+    s.k += dt/1.1; s.dive = keep.zone;
+    if(s.k<1) return;
+    const p = s.p[s.kicker]; p.shots++;
+    if(s.dive===s.aim){ say(keep,'SAVED!'); beep(150,.3); } else { p.score++; say(p,'GOAL!'); beep(850,.3); }
+    s.flying = false; s.k = 0; V.wait = 2; if(!s.fixed) s.kicker = 1-s.kicker;
+    const [a,b] = s.p;
+    if(s.fixed){ const saves = p.shots-p.score; if(p.shots>=10) compare(s.kicker?saves:p.score, s.kicker?p.score:saves); }
+    else if(a.shots>=5 && b.shots>=5 && a.score!==b.score) compare(a.score,b.score);
+  }
+};
+
+const duel = {...penalty, init(){ penalty.init(); s.fixed = true; s.kicker = kickerPick; }};
+const GAMES = {
+  dodge:['🏃','Dodge Run','Jump, duck, step left or right',road('dodge')],
+  sprint:['🏁','Run Race','Run on the spot!',race('sprint',100)],
+  climb:['🧗','Climbing','Reach up high, then pull down',race('climb',30)],
+  hurdles:['🚧','Hurdles','Run on the spot and jump',road('hurdles')],
+  swim:['🏊','Swimming','Swing your arms like swimming',race('swim',50)],
+  boxing:['🥊','Boxing','Punch! Hands up = block',boxing],
+  tennis:['🎾','Tennis','Swing your hand when the ball comes',rally('tennis')],
+  pingpong:['🏓','Table Tennis','Swing your hand when the ball comes',rally('pingpong')],
+  volley:['🏐','Volleyball','Swing to hit. Jump + swing = smash',rally('volley')],
+  penalty:['⚽','Penalty','Lean to aim / dive. Swing to shoot',penalty],
+  keeper:['🧤','Goalkeeper','Kicker swings. Keeper steps left or right to dive',duel],
+  fruit:['🍉','Fruit Chop','Swipe the fruit, not the bombs',targets('fruit')],
+  shooting:['💥','Target Shoot','Aim with your hand, punch to shoot',targets('shooting')],
+  darts:['🎯','Darts','Aim with your hand, push to throw',targets('darts')],
+  longjump:['👟','Long Jump','Run, then jump before the line',field('longjump')],
+  javelin:['🔱','Javelin','Run, then swing before the line',field('javelin')],
+  discus:['🥏','Discus','Swing to charge, keep swinging to throw',field('discus')],
+  bowling:['🎳','Bowling','Lean to line up, swing to roll',swingGame('bowling')],
+  golf:['⛳','Golf','Swing softer or harder to match the distance',swingGame('golf')],
+  baseball:['⚾','Baseball','Swing when the ball reaches you',swingGame('baseball')],
+  ski:['⛷️','Skiing','Lean to steer, jump rocks',road('ski')],
+  wake:['🚤','Wake Race','Lean to steer, hit the ramps',road('wake')],
+  gridiron:['🏈','US Football','Run, dodge and jump the tacklers',road('gridiron')]
+};
+
+function clearEvents(){ for(const o of inp){ o.swing = null; o.punch = o.kick = o.jumped = false; } }
+function start(id){
+  G = GAMES[id][3]; V = {}; clock = 0; count = 5;
+  Object.assign(s,{game:id,name:GAMES[id][1],phase:'count',msg:'',scroll:0,time:0,p:[{},{}]});
+  G.init(); clearEvents(); mem.forEach(m=>m.base = null);
+  $('menu').style.display = 'none';
+  try{ audio ||= new AudioContext(); audio.resume(); }catch(e){}
+  camera();
+  try{ navigator.wakeLock?.request('screen'); }catch(e){}
+  document.documentElement.requestFullscreen?.().then(()=>screen.orientation.lock('landscape')).catch(()=>{});
+}
+function chooseRoles(){
+  const box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;background:#101735;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center';
+  [0,1].forEach(i=>{ const b = document.createElement('button'); b.textContent = '⚽ Player '+(i+1)+' kicks   🧤 Player '+(2-i)+' keeps';
+    b.onclick = ()=>{ kickerPick = i; box.remove(); start('keeper'); }; box.append(b); });
+  document.body.append(box);
+}
+function showMenu(){ s.phase = 'menu'; s.game = null; s.msg = ''; $('menu').style.display = ''; }
+for(const [id,[icon,name]] of Object.entries(GAMES)){ const b = document.createElement('button'); b.textContent = icon+' '+name; b.onclick = ()=>id==='keeper'?chooseRoles():start(id); $('menu').append(b); }
+$('games').onclick = showMenu;
+$('back').onclick = ()=>location.href = 'index.html';
+
+function update(dt){
+  clock += dt;
+  each((p,i,o)=>{ p.seen = o.seen; p.noteT = Math.max(0,(p.noteT||0)-dt); });
+  if(s.phase==='count'){
+    // the countdown waits until the camera has seen somebody
+    if(!inp.some(o=>o.seen)){ s.msg = 'Step into the camera'; return; }
+    const before = Math.ceil(count); count -= dt; if(Math.ceil(count)!==before) beep(520);
+    s.msg = GAMES[s.game][2]+'\n'+Math.max(1,Math.ceil(count));
+    if(count<=0){ s.phase = 'play'; clock = 0; s.msg = ''; inp.forEach(o=>o.steps = []); beep(900,.4); }
+  } else if(s.phase==='play') G.update(dt);
+  else if(s.phase==='over' && inp.every(o=>o.seen && o.up) && clock>2) start(s.game);
+}
+
+// ================= TV: only the game's numbers are sent, so there is very little delay =================
+async function connectTV(code){
+  if(code.length!==4) return status('Enter the 4-digit code shown on the TV.');
+  status('Connecting to TV...');
+  try{
+    const mod = await import('https://esm.sh/peerjs@1.5.4');
+    peer?.destroy(); peer = new mod.Peer();
+    peer.on('open',()=>{
+      conn = peer.connect('uhatv-'+code,{label:'two',serialization:'json'});
+      conn.on('open',()=>{ status('✅ On TV'); try{ localStorage.setItem('twoTv',code); }catch(e){} });
+      conn.on('close',()=>status('TV disconnected. Tap 📺 again.'));
+    });
+    peer.on('error',err=>status(err.type==='peer-unavailable'?'No TV with that code.':'TV error: '+err.type));
+  }catch(err){ status('Could not connect: '+err.message); }
+}
+$('tv').onclick = ()=>connectTV($('code').value.replace(/\D/g,''));
+try{ const saved = localStorage.getItem('twoTv'); if(saved){ $('code').value = saved; connectTV(saved); } }catch(e){}
+function send(now){
+  if(!conn?.open || now-sent<33 || conn.dataChannel?.bufferedAmount>20000) return;
+  sent = now; conn.send(s);
+}
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(0.1,(now-last)/1000); last = now;
+  track(now); update(dt); clearEvents();
+  if(canvas.width!==innerWidth || canvas.height!==innerHeight){ canvas.width = innerWidth; canvas.height = innerHeight; }
+  drawTwo(g,canvas.width,canvas.height,s); send(now);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.twoTest = {s,inp,read,update,start,clearEvents,GAMES,draw:()=>drawTwo(g,canvas.width,canvas.height,s)};
+</script>
+</body>
+</html>

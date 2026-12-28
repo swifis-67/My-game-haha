@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ultimate Heroes TV</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:system-ui,sans-serif;text-align:center}
+#screens{position:fixed;left:0;top:0;width:100%;height:100%;display:flex}
+.slot{flex:1;position:relative;display:none;min-width:0}
+.slot+.slot{border-left:4px solid #ffd93d}
+.slot video{width:100%;height:100%;object-fit:contain}
+.slot b{position:absolute;left:0;right:0;bottom:4%;font-size:2.4vw;text-shadow:0 1px 4px #000}
+#join{position:fixed;left:0;right:0;top:20%;font-size:2.4vw}
+#code{font-size:12vw;font-weight:800;letter-spacing:1vw;color:#ffd93d}
+body.playing #join{top:auto;bottom:1%;font-size:1.4vw}
+body.playing #join p{display:none}
+body.full.playing #join{display:none}
+body.playing #code{font-size:1.6vw;letter-spacing:0}
+</style>
+</head>
+<body>
+<div id="screens">
+  <div class="slot"><video autoplay muted playsinline></video><b></b></div>
+  <div class="slot"><video autoplay muted playsinline></video><b></b></div>
+</div>
+<div id="join">
+  <p>On each phone, open the game, type this TV code and press CONNECT TV</p>
+  <div id="code">....</div>
+  <div id="status">Starting...</div>
+  <p>Press OK on the remote for full screen</p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+var slots = [].slice.call(document.querySelectorAll('.slot'));
+var players = [null,null];
+function el(id){ return document.getElementById(id); }
+var peerRef = null;
+function tell(){                                    // each phone draws to fit its part of the TV
+  var split = players[0] && players[1] ? true : false;
+  players.forEach(function(call){
+    if(!call) return;
+    var c = peerRef.connect(call.peer);
+    c.on('open',function(){ c.send({split:split}); setTimeout(function(){ c.close(); },1000); });
+  });
+}
+function draw(){
+  var count = 0;
+  slots.forEach(function(s,i){ s.style.display = players[i]?'block':'none'; if(players[i]) count++; });
+  document.body.classList.toggle('playing',count>0);
+  el('status').textContent = count+' of 2 phones connected';
+  if(count) tell();
+}
+function leave(i,call){
+  if(!players[i] || players[i]!==call) return;
+  players[i] = null; slots[i].querySelector('video').srcObject = null; call.close(); draw();
+}
+function join(call){
+  var i = -1;
+  players.forEach(function(p,n){ if(p && p.peer===call.peer) i = n; });
+  if(i<0) i = players.indexOf(null);
+  if(i<0) return call.close();                      // both halves are taken
+  var old = players[i]; players[i] = call; if(old) old.close();
+  call.born = Date.now();
+  call.on('stream',function(stream){
+    if(players[i]!==call) return;
+    var v = slots[i].querySelector('video'); v.srcObject = stream;
+    var p = v.play(); if(p) p.catch(function(){ el('status').textContent = 'Press OK on the remote to start the picture.'; });
+  });
+  call.on('close',function(){ leave(i,call); });
+  call.answer();
+  setTimeout(function(){                            // show pictures at once, do not store them up
+    var pc = call.peerConnection; if(!pc || !pc.getReceivers) return;
+    pc.getReceivers().forEach(function(r){ try{ r.playoutDelayHint = 0; r.jitterBufferTarget = 0; }catch(e){} });
+  },500);
+  slots[i].querySelector('b').textContent = 'P'+(i+1)+' '+String((call.metadata&&call.metadata.name)||'').slice(0,16);
+  draw();
+}
+function start(code){
+  var peer = new Peer('uhatv-'+code);
+  peerRef = peer;
+  peer.on('open',function(){ try{ localStorage.setItem('tvCode',code); }catch(e){} el('code').textContent = code; draw(); });
+  peer.on('call',join);
+  peer.on('disconnected',function(){ setTimeout(function(){ if(!peer.destroyed) peer.reconnect(); },2000); });
+  peer.on('error',function(err){
+    if(err.type==='unavailable-id'){ peer.destroy(); start(newCode()); }
+    else el('status').textContent = 'Problem: '+err.type+'. Check the internet, then reload.';
+  });
+}
+function newCode(){ return String(Math.floor(1000+Math.random()*9000)); }
+setInterval(function(){                             // free the half of a phone that has gone
+  players.forEach(function(call,i){
+    if(!call) return;
+    var state = call.peerConnection && call.peerConnection.connectionState;
+    if(state==='failed' || state==='closed' || state==='disconnected' || (state!=='connected' && Date.now()-call.born>12000)) leave(i,call);
+  });
+},2000);
+function press(){                                   // OK button: full screen
+  slots.forEach(function(s){ var v = s.querySelector('video'); if(v.srcObject) v.play(); });
+  document.body.classList.add('full');
+  var root = document.documentElement, go = root.requestFullscreen || root.webkitRequestFullscreen;
+  if(!document.fullscreenElement && go) go.call(root);
+}
+addEventListener('keydown',function(e){ if(e.key==='Enter') press(); });
+addEventListener('click',press);
+if(window.Peer){ var saved = null; try{ saved = localStorage.getItem('tvCode'); }catch(e){} start(saved||newCode()); }
+else el('status').textContent = 'Could not load. Check the internet and reload.';
+</script>
+</body>
+</html>
