@@ -4,6 +4,14 @@ import {fileURLToPath} from 'url'; import {WebSocketServer} from 'ws';
 const root = path.dirname(fileURLToPath(import.meta.url));
 const types = {'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png','.css':'text/css','.webmanifest':'application/manifest+json'};
 const web = http.createServer((q,r)=>{
+  if(q.url.startsWith('/api/yt?')){                       // YouTube search: the key stays on the server
+    const reply = (code,d)=>{ r.writeHead(code,{'content-type':'application/json'}); r.end(JSON.stringify(d)); };
+    if(!process.env.YT_KEY) return reply(500,{error:'Add YT_KEY in Render settings'});
+    const u = new URLSearchParams({part:'snippet',type:'video',videoEmbeddable:'true',safeSearch:'strict',maxResults:'8',q:(new URLSearchParams(q.url.split('?')[1]).get('q')||'').slice(0,80),key:process.env.YT_KEY});
+    return void fetch('https://www.googleapis.com/youtube/v3/search?'+u).then(x=>x.json()).then(d=>d.items
+      ? reply(200,{items:d.items.map(i=>({id:i.id.videoId,title:i.snippet.title,thumb:i.snippet.thumbnails.default.url}))})
+      : reply(502,{error:d.error?.errors?.[0]?.reason||'YouTube error'})).catch(()=>reply(502,{error:'YouTube not reachable'}));
+  }
   let p; try{ p = decodeURIComponent(q.url.split('?')[0]); }catch{ p = '/'; }
   const f = path.join(root, p==='/'?'index.html':p);
   if(!f.startsWith(root+path.sep) || /server\.js|package|node_modules|[\\/]\./.test(f.slice(root.length))) return r.writeHead(404).end();
