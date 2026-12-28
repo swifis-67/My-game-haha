@@ -1,6 +1,7 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Leg tracker</title>
 <style>body{margin:0;background:#101820;color:#fff;font:18px sans-serif;text-align:center;padding:12px}input,button{font-size:20px;padding:10px;margin:4px;width:80%;max-width:300px}video{width:100%;max-height:50vh}#s{font-size:24px}</style>
 <h2>🦵 Leg phone</h2><input id="code" inputmode="numeric" maxlength="6" placeholder="6 digit leg code"><button id="go">Start</button><p id="s">VR phone par "Leg phone" dabao, code yahan likho</p><video id="v" playsinline muted></video>
+<script src="net.js"></script>
 <script type="module">
 const $ = i=>document.getElementById(i), say = t=>$('s').textContent = t;
 const V = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
@@ -27,7 +28,7 @@ $('go').onclick = async ()=>{
       requestAnimationFrame(loop);
       const v = $('v'), now = performance.now(); if(v.currentTime===lastT || now-sent<60) return;
       lastT = v.currentTime; sent = now;
-      const p = model.detectForVideo(v,now).landmarks[0];
+      const res = model.detectForVideo(v,now), p = res.landmarks[0]; model.world = res.worldLandmarks[0];
       const seen = p && [23,24,25,26].every(i=>p[i].visibility>0.5);
       let jump = false;
       if(seen){
@@ -39,7 +40,7 @@ $('go').onclick = async ()=>{
         hips = hip;
       } else hips = null;
       const walk = seen && now-lastStep<650 ? pace : 0;
-      if(ready) ws.send(JSON.stringify({k:'legs',walk,jump}));
+      if(ready) ws.send(JSON.stringify({k:'legs',walk,jump,...(model.world?poseInfo(model.world):{})}));
       say(!ready?'VR phone ka wait...':!seen?'Hips aur ghutne camera mein dikhao':walk?'Chal rahe ho 🏃':'Ready ✅');
     };
     loop();

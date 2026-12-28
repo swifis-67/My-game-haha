@@ -45,3 +45,19 @@ window.Net = (()=>{
   };
   return N;
 })();
+// body pose from 3D landmarks, measured against your own shoulders (works whichever way you face)
+window.poseInfo = w => {
+  const P = i => ({x:w[i].x,y:-w[i].y,z:-w[i].z}), see = i => (w[i].visibility??1)>0.5;
+  const R = {x:P(12).x-P(11).x,z:P(12).z-P(11).z}, n = Math.hypot(R.x,R.z)||1; R.x /= n; R.z /= n;
+  const arms = [[12,16],[11,15]].map(([s,h])=>{          // right, left: sideways, up, forward
+    if(!see(h)) return null; const a = P(s), b = P(h), x = b.x-a.x, z = b.z-a.z;
+    return [x*R.x+z*R.z, b.y-a.y, x*R.z-z*R.x].map(v=>+v.toFixed(2));
+  });
+  const up = i => !!arms[i] && arms[i][1]>0.15, legs = see(27)&&see(28), l = P(27), r = P(28);
+  return {arms, f:{
+    ra:up(0), la:up(1),
+    out: arms.every((a,i)=>a && (i?-a[0]:a[0])>0.38 && Math.abs(a[1])<0.22),
+    ll: legs && l.y-r.y>0.18, rl: legs && r.y-l.y>0.18,
+    thin: legs && Math.hypot(l.x-r.x,l.z-r.z)<0.25 && arms.every(a=>a && a[1]<-0.3 && Math.abs(a[0])<0.25),
+    duck: see(25) && P(23).y-P(25).y<0.25 }};
+};
