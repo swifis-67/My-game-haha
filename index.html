@@ -787,14 +787,22 @@ function between(m,a,b,r){
   m.quaternion.setFromUnitVectors(UPV,d.divideScalar(len));
 }
 function drawHand(h,dt){
-  const tracked = performance.now()-h.seenAt<350 && h.goal;
-  const nobody = hands.every(x=>performance.now()-x.seenAt>=350);
+  const live = performance.now()-h.seenAt<350 && !!h.goal;
   if(mode===cars && !(hands[0]?.sign==='rock'&&hands[1]?.sign==='rock')){h.group.visible=false;return;}
-  h.group.visible = !!tracked;
-  if(!h.group.visible) return;
-  const goal = tracked ? h.goal : REST.map(([x,y])=>V(h.side*(0.45-x),-0.68+y,-1));
-  // smooth when still, quick when moving
-  h.shown.forEach((p,i)=>p.lerp(goal[i],Math.min(1,dt*20)));
+  h.group.visible = true;
+  const up = V(0,1,0), eye = pos.clone().add(thirdOffset());
+  // a hand the cameras cannot see slides down to your side and stays there, tied to your body
+  const hang = REST.map(([x,y])=>V(h.side*(.28-x*.5), -.62-y*.6, -.16));
+  if(live){
+    const k = 1-Math.exp(-dt*18);
+    h.shown.forEach((p,i)=>p.lerp(h.goal[i],k));
+    h.local = h.shown.map(p=>p.clone().applyMatrix4(cam.matrixWorld).sub(eye).applyAxisAngle(up,-me.yaw));
+  } else {
+    h.elbowAt = null;
+    h.local ||= hang.map(p=>p.clone());
+    const k = 1-Math.exp(-dt*4);
+    h.local.forEach((p,i)=>{ p.lerp(hang[i],k); h.shown[i].copy(p).applyAxisAngle(up,me.yaw).add(eye).applyMatrix4(cam.matrixWorldInverse); });
+  }
   const s = h.shown, punch = Math.sin(Math.max(0,h.punch)/0.3*Math.PI)*0.5; h.punch -= dt;
   h.group.position.set(0,punch*0.2,-punch);
   const r = Math.max(0.012,s[0].distanceTo(s[9])*0.13);
@@ -808,7 +816,7 @@ function drawHand(h,dt){
   between(h.arm,bend,s[0],r*2.1); h.arm.material = skin; h.arm.visible = true;
   if(!h.upper){ const add = geo => { const m = new THREE.Mesh(geo,skin); m.frustumCulled = false; h.group.add(m); return m; }; h.upper = add(tube); h.joint = add(ball); }
   h.joint.position.copy(bend); h.joint.scale.setScalar(r*2.3);
-  h.upper.visible = !!(h.elbowAt && h.shoulderAt); if(h.upper.visible) between(h.upper,h.shoulderAt,bend,r*2.6);
+  h.upper.visible = !!(live && h.elbowAt && h.shoulderAt); if(h.upper.visible) between(h.upper,h.shoulderAt,bend,r*2.6);
   TIPS.forEach((tip,i)=>{
     const c = h.claws[i]; c.visible = game==='beast';
     if(c.visible) between(c,s[tip],s[tip].clone().add(s[tip].clone().sub(s[tip-1]).multiplyScalar(0.8)),r*0.7);
