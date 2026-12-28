@@ -33,7 +33,7 @@ $('go').onclick = async ()=>{
       lastT = v.currentTime; sent = now;
       if(turn ^= 1){                          // hands and body take turns, so the phone stays quick
         const h = handModel.detectForVideo(v,now); nHands = h.landmarks.length;
-        if(ready) ws.send(JSON.stringify({k:'hands',list:h.landmarks.map((lm,n)=>({lm:lm.map(q=>[+q.x.toFixed(3),+q.y.toFixed(3)]),w:h.worldLandmarks[n].map(q=>[+q.x.toFixed(3),+q.y.toFixed(3),+q.z.toFixed(3)])}))}));
+        if(ready) ws.send(JSON.stringify({k:'hands',list:h.landmarks.map((lm,n)=>({s:(h.handednesses||h.handedness)?.[n]?.[0]?.categoryName,lm:lm.map(q=>[+q.x.toFixed(3),+q.y.toFixed(3)]),w:h.worldLandmarks[n].map(q=>[+q.x.toFixed(3),+q.y.toFixed(3),+q.z.toFixed(3)])}))}));
         return;
       }
       const res = model.detectForVideo(v,now), p = res.landmarks[0]; model.world = res.worldLandmarks[0];
@@ -48,7 +48,7 @@ $('go').onclick = async ()=>{
         hips = hip;
       } else hips = null;
       const walk = seen && now-lastStep<650 ? pace : 0;
-      if(ready) ws.send(JSON.stringify({k:'legs',walk,jump,...(model.world?poseInfo(model.world):{})}));
+      if(ready) ws.send(JSON.stringify({k:'legs',walk,jump,...(p?{cx:(p[23].x+p[24].x)/2,u:Math.abs(p[11].x-p[12].x)}:{}),...(model.world?poseInfo(model.world):{})}));
       say(!ready?'VR phone ka wait...':!seen&&nHands?'Haath dikh rahe hain ✋':!seen?'Hips aur ghutne camera mein dikhao':walk?'Chal rahe ho 🏃':'Ready ✅');
     };
     loop();

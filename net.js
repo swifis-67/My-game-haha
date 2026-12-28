@@ -54,7 +54,9 @@ window.poseInfo = w => {
     return [x*R.x+z*R.z, b.y-a.y, x*R.z-z*R.x].map(v=>+v.toFixed(2));
   });
   const up = i => !!arms[i] && arms[i][1]>0.15, legs = see(27)&&see(28), l = P(27), r = P(28);
-  return {arms, f:{
+  const feet = [[24,28],[23,27]].map(([h,a])=>{ if(!see(a)) return null; const p = P(h), q = P(a); return [(q.x-p.x)*R.x+(q.z-p.z)*R.z, q.y-p.y].map(v=>+v.toFixed(2)); });
+  const el = [[12,14],[11,13]].map(([s,e])=>{ if(!see(e)) return null; const a = P(s), b = P(e), x = b.x-a.x, z = b.z-a.z; return [x*R.x+z*R.z, b.y-a.y, x*R.z-z*R.x].map(v=>+v.toFixed(2)); });
+  return {arms, el, feet, f:{
     ra:up(0), la:up(1),
     out: arms.every((a,i)=>a && (i?-a[0]:a[0])>0.38 && Math.abs(a[1])<0.22),
     ll: legs && l.y-r.y>0.18, rl: legs && r.y-l.y>0.18,
