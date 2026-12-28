@@ -51,7 +51,7 @@ body.car-drive #abilities{left:170px;right:8px;top:92px;bottom:auto;justify-cont
 <div id="hud">
   <div class="cross"></div><div class="cross"></div>
   <div id="info"></div>
-  <div id="top"><button id="vr">VR mode</button><button id="bodyBtn">🧍 Body: off</button><button id="headBtn">🙂 Head: on</button><button id="levelBtn">🤖 Medium</button><button id="hotelBtn">🏨</button><button id="mute">🔊</button><button id="motion">Motion: off</button><button id="restart">🔄 Restart</button><button id="peek">👇 Look</button><button id="full">Full</button><button id="exit">Lobby</button></div>
+  <div id="top"><button id="vr">VR mode</button><button id="legsBtn">🦵 Leg phone</button><button id="bodyBtn">🧍 Body: off</button><button id="headBtn">🙂 Head: on</button><button id="levelBtn">🤖 Medium</button><button id="hotelBtn">🏨</button><button id="mute">🔊</button><button id="motion">Motion: off</button><button id="restart">🔄 Restart</button><button id="peek">👇 Look</button><button id="full">Full</button><button id="exit">Lobby</button></div>
   <div id="move" aria-label="Move joystick"><div id="knob"></div></div>
   <div id="abilities"></div>
 </div>
@@ -1287,7 +1287,26 @@ function makeGait(amp){
 const handGaits = [makeGait(0.07),makeGait(0.07)];
 let handPace = 0, handJumpWait = 0;
 const handTrail = [[],[]];
-const pace = () => mocap.on ? mocap.walk : handPace;
+const legCam = {ws:null,walk:0,seen:-1e9};
+const pace = () => performance.now()-legCam.seen<600 ? legCam.walk : mocap.on ? mocap.walk : handPace;
+$('legsBtn').onclick = ()=>{
+  if(legCam.ws){ if(!vr) say('Leg code upar button par hai.'); return; }
+  let url = $('serverUrl').value.trim() || location.origin;
+  url = url.replace(/^http/,'ws'); if(!/^wss?:/.test(url)) url = 'wss://'+url;
+  const code = String(Math.floor(100000+Math.random()*900000)), label = t=>$('legsBtn').textContent = '🦵 '+t;
+  const connect = ()=>{
+    const ws = legCam.ws = new WebSocket(url);
+    ws.onopen = ()=>{ ws.send(JSON.stringify({k:'join',code,legs:true})); label(code); say('Dusre phone par /legs.html kholo. Code: '+code); };
+    ws.onmessage = e=>{
+      const d = JSON.parse(e.data);
+      if(d.k==='ready') label(code+' ✓');
+      if(d.k==='left') label(code);
+      if(d.k==='legs'){ legCam.walk = Math.max(0,Math.min(1.8,Number(d.walk)||0)); legCam.seen = performance.now(); if(d.jump) handJump(); }
+    };
+    ws.onclose = ()=>{ label(code+' …'); setTimeout(connect,2000); };
+  };
+  connect();
+};
 function handGestures(now){
   if(mocap.on){ handPace = 0; return; }
   let walk = 0; const rise = [];
