@@ -60,6 +60,7 @@ body.car-drive #abilities{left:170px;right:8px;top:92px;bottom:auto;justify-cont
 <div id="title"><img src="icon-192.png" alt="" width="96" height="96"><h1>ULTIMATE HEROES AR</h1><div id="roomPanel"><input id="serverUrl" placeholder="Server address (empty = normal room)"><input id="playerName" maxlength="16" placeholder="Your player name" value="Player"><button id="createRoom">CREATE ONLINE ROOM</button><input id="roomCode" maxlength="6" inputmode="numeric" placeholder="6-digit room code"><button id="joinRoom">JOIN ROOM</button><div id="roomStatus">Play solo with ENTER, or connect with your brother first.</div></div><div id="tvPanel" style="display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin:4px 0"><input id="tvCode" maxlength="4" inputmode="numeric" placeholder="TV code" style="width:90px;font-size:16px;padding:7px;border-radius:10px;border:2px solid #fff;text-align:center"><button id="tvBtn">📺 CONNECT TV</button><div id="tvStatus" style="width:100%;text-align:center;font-size:13px">To play on TV, open tv.html on the TV first.</div></div><button id="enter">ENTER GAME</button><button id="install" hidden>Install app</button><p>Use good light and keep your whole hand in view.</p></div>
 
 <script src="net.js"></script>
+<script src="ccworld.js"></script>
 <script src="mr3d.js"></script>
 <script src="practice.js"></script>
 <script src="mrgames.js"></script>
@@ -3724,6 +3725,7 @@ const cars = {sport:true,drive:true,scene:null,solids:[],ladders:[],pick:0,paint
   }
 };
 
+window.ccWorld?.(cars,{THREE,pos,camera:cam,ccHeight,ccCar,paints:CC_PAINTS,sfx,remote:()=>remoteState,online:()=>!!(roomConn?.open&&remoteState&&remoteState.place==='mode'&&remoteState.game===game)});
 // =====================================================================
 // MORE GAMES: 18 extra games in three new rooms (everything above is unchanged)
 // Play with a finger (tap / drag), a hand (move to aim, pinch to click) or the joystick.
@@ -6029,7 +6031,7 @@ function updateRemoteAvatar(){
 function sendNetworkState(now){
   if(!roomConn || !roomConn.open || now-netLast<(Net.on?50:80) || roomConn.dataChannel?.bufferedAmount>2000) return;   // never queue old positions
   netLast=now;
-  try{ roomConn.send({type:'state',name:playerName,place,game,x:pos.x,y:pos.y,z:pos.z,yaw,px:mode?.rig?.x??mode?.px??0,pz:mode?.rig?.z??0,s:place==='mode'?myScore():0,hy:headOn&&mocap.on?+head.yaw.toFixed(2):0,hp:headOn&&mocap.on?+head.pitch.toFixed(2):0,j:mocap.on&&mocap.pose?JOINTS.flatMap(i=>{ const w = mocap.world[i]; return ((w.visibility??1)>.45 ? [-w.x,-w.y,w.z*.6] : STAND[i]).map(v=>+v.toFixed(2)); }):null,eye:G?.eye||2,
+  try{ roomConn.send({type:'state',cp:cars.pick,cc:cars.paintNo,name:playerName,place,game,x:pos.x,y:pos.y,z:pos.z,yaw,px:mode?.rig?.x??mode?.px??0,pz:mode?.rig?.z??0,s:place==='mode'?myScore():0,hy:headOn&&mocap.on?+head.yaw.toFixed(2):0,hp:headOn&&mocap.on?+head.pitch.toFixed(2):0,j:mocap.on&&mocap.pose?JOINTS.flatMap(i=>{ const w = mocap.world[i]; return ((w.visibility??1)>.45 ? [-w.x,-w.y,w.z*.6] : STAND[i]).map(v=>+v.toFixed(2)); }):null,eye:G?.eye||2,
     pose:myPose(),carLap:mode?.drive?(mode.race?.lap||0):0,carDone:!!(mode?.drive&&mode.race?.done),body:mocap.on,crouch:mocap.crouch,tilt:mocap.tilt||0,lift:mocap.lift||0,dirs:mocap.on?limbDirs():null,hands:mocap.on&&mocap.hands?mocap.hands.map(h=>[+h.x.toFixed(2),+h.y.toFixed(2),+h.ext.toFixed(2)]):null}); }catch(e){}
 }
 function drawBody(dt){
