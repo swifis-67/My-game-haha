@@ -119,13 +119,14 @@ window.startMR = async (shot, onExit) => {
     const ease = rate => 1-Math.exp(-dt*rate), turn = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
     if(raw){ if(!dir) dir = [...raw]; else { dir = [dir[0]+turn(dir[0],raw[0])*ease(14), dir[1]+(raw[1]-dir[1])*ease(14)]; } }
     video.style.opacity = 1; g.clearRect(0,0,W,H);
-    g.fillStyle = '#fff'; g.font = '16px sans-serif'; g.textAlign = 'center'; g.fillText(msg || (now>menuUntil?'Show your open palm for apps':''),W/2,24);
+    g.fillStyle = '#fff'; g.font = '16px sans-serif'; g.textAlign = 'center'; if(!window.mrPlaying) g.fillText(msg || (now>menuUntil?'Show your open palm for apps':''),W/2,24);
     for(const w of root.querySelectorAll('.win:not([data-fixed])')){
       w.cx += (w.tx-w.cx)*ease(22); w.cy += (w.ty-w.cy)*ease(22); let x = w.cx, y = w.cy;
       if(dir){ w.at ||= [...dir]; x -= turn(w.at[0],dir[0])*W/1.15; y += (dir[1]-w.at[1])*H/.75; }
       w.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`; }
     if(now>menuUntil || window.mrPlaying) holo.style.display = 'none';
-    if(model && video.videoWidth && now-last>Math.max(window.mrHandGap||45,cost*1.6)){ last = now; const t = performance.now(); const found = model.detectForVideo(video,t).landmarks; cost = cost*.8+(performance.now()-t)*.2; hands = follow(hands,found); }
+    if(!video.srcObject || video.readyState<2 || window.mrMirror) hands=[];
+    else if(model && video.videoWidth && now-last>Math.max(window.mrHandGap||45,cost*1.6)){ last = now; const t = performance.now(); const found = model.detectForVideo(video,t).landmarks; cost = cost*.8+(performance.now()-t)*.2; hands = follow(hands,found); }
     for(const h of hands) h.forEach((q,j)=>{ const to = h.to[j]; q.x += (to.x-q.x)*ease(26); q.y += (to.y-q.y)*ease(26); });
     const sc = Math.max(W/video.videoWidth,H/video.videoHeight), ox = (W-video.videoWidth*sc)/2, oy = (H-video.videoHeight*sc)/2;
     const seen = [];

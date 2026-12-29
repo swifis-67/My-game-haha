@@ -17,7 +17,7 @@ canvas{display:block;touch-action:none}
 button{border:2px solid #fff;border-radius:14px;background:#1d2344cc;color:#fff;font-weight:700;font-size:13px;padding:8px 10px;touch-action:none}
 #hud{display:none}
 #info{position:fixed;left:8px;top:44px;right:300px;font-size:14px;font-weight:700;text-shadow:0 1px 3px #000;pointer-events:none;white-space:pre-line}
-#top{position:fixed;right:8px;top:8px;display:flex;gap:4px}#top button{font-size:11px;padding:7px 6px}
+#top{position:fixed;right:8px;top:8px;display:flex;gap:4px;max-width:96vw;overflow:auto;touch-action:pan-x}#mrBtn{order:-1}#top button{flex:none}#top button{font-size:11px;padding:7px 6px}
 #move{position:fixed;left:18px;bottom:18px;width:120px;height:120px;border:3px solid #fff;border-radius:50%;background:#1d234466;box-sizing:border-box;touch-action:none}
 #knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border:2px solid #fff;border-radius:50%;background:#1d2344ee;pointer-events:none}
 #abilities{position:fixed;right:8px;bottom:8px;max-width:62%;display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;gap:6px}
@@ -57,10 +57,11 @@ body.car-drive #abilities{left:170px;right:8px;top:92px;bottom:auto;justify-cont
 </div>
 <div id="bodyCursor"></div>
 <div id="flash"></div>
-<div id="title"><img src="icon-192.png" alt="" width="96" height="96"><h1>ULTIMATE HEROES AR</h1><div id="roomPanel"><input id="serverUrl" placeholder="Server address (empty = normal room)"><input id="playerName" maxlength="16" placeholder="Your player name" value="Player"><button id="createRoom">CREATE ONLINE ROOM</button><input id="roomCode" maxlength="6" inputmode="numeric" placeholder="6-digit room code"><button id="joinRoom">JOIN ROOM</button><div id="roomStatus">Play solo with ENTER, or connect with your brother first.</div></div><div id="tvPanel" style="display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin:4px 0"><input id="tvCode" maxlength="4" inputmode="numeric" placeholder="TV code" style="width:90px;font-size:16px;padding:7px;border-radius:10px;border:2px solid #fff;text-align:center"><button id="tvBtn">📺 CONNECT TV</button><div id="tvStatus" style="width:100%;text-align:center;font-size:13px">To play on TV, open tv.html on the TV first.</div></div><button id="enter">ENTER GAME</button><button id="install" hidden>Install app</button><p>Use good light and keep your whole hand in view.</p></div>
+<div id="title"><button onclick="location.href='house.html'">MR · House sports</button><h1>ULTIMATE HEROES AR</h1><div id="roomPanel"><input id="serverUrl" placeholder="Server address (empty = normal room)"><input id="playerName" maxlength="16" placeholder="Your player name" value="Player"><button id="createRoom">CREATE ONLINE ROOM</button><input id="roomCode" maxlength="6" inputmode="numeric" placeholder="6-digit room code"><button id="joinRoom">JOIN ROOM</button><div id="roomStatus">Play solo with ENTER, or connect with your brother first.</div></div><div id="tvPanel" style="display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin:4px 0"><input id="tvCode" maxlength="4" inputmode="numeric" placeholder="TV code" style="width:90px;font-size:16px;padding:7px;border-radius:10px;border:2px solid #fff;text-align:center"><button id="tvBtn">📺 CONNECT TV</button><div id="tvStatus" style="width:100%;text-align:center;font-size:13px">To play on TV, open tv.html on the TV first.</div></div><button id="enter">ENTER GAME</button><button id="install" hidden>Install app</button><p>Use good light and keep your whole hand in view.</p></div>
 
 <script src="net.js"></script>
 <script src="mr3d.js"></script>
+<script src="motion.js"></script>
 <script src="practice.js"></script>
 <script src="mrgames.js"></script>
 <script src="mr.js"></script>
@@ -849,7 +850,7 @@ async function openCamera(facing,job){               // true when this request's
   s.getVideoTracks()[0]?.addEventListener('ended',()=>{ if(stream===s) restartCamera(); });
   return true;
 }
-function restartCamera(){ if(mode?.split) duoOpen(); else if(mocap.on) openBodyCamera(); else startCamera(); }
+function restartCamera(){ if(window.mrOn) return; if(mode?.split) duoOpen(); else if(mocap.on) openBodyCamera(); else startCamera(); }
 const videoReady = () => !!stream && video.readyState>=2 && video.videoWidth>0;
 const dispose = m => { try{ m?.close(); }catch(e){} };
 async function loadModel(kind,task,options){
@@ -6325,7 +6326,9 @@ $('mrBtn').onclick = ()=>{
   shot.getContext('2d').drawImage(renderer.domElement,0,0);
   window.mrOn = true; sfx('lose');
   window.mrSend = d=>{ if(roomConn?.open) roomConn.send(d); };
-  startMR(shot,()=>window.mrOn = false);
+  const resumeCamera = !!stream || starting;
+  ++cameraJob; closeCamera();
+  startMR(shot,()=>{ window.mrOn = false; if(resumeCamera) restartCamera(); });
 };
 renderer.setAnimationLoop(now=>{
   if(window.mrOn) return;

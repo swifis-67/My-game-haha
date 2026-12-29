@@ -2,7 +2,8 @@
 import http from 'http'; import fs from 'fs'; import path from 'path';
 import {fileURLToPath} from 'url'; import {WebSocketServer} from 'ws';
 const root = path.dirname(fileURLToPath(import.meta.url));
-const types = {'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png','.css':'text/css','.webmanifest':'application/manifest+json'};
+import {volleyRoom} from './matches.js';
+const types = {'.webp':'image/webp','.woff2':'font/woff2','.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png','.css':'text/css','.webmanifest':'application/manifest+json'};
 const web = http.createServer((q,r)=>{
   if(q.url.startsWith('/api/yt?')){                       // YouTube search: the key stays on the server
     const reply = (code,d)=>{ r.writeHead(code,{'content-type':'application/json'}); r.end(JSON.stringify(d)); };
@@ -13,7 +14,10 @@ const web = http.createServer((q,r)=>{
       : reply(502,{error:d.error?.errors?.[0]?.reason||'YouTube error'})).catch(()=>reply(502,{error:'YouTube not reachable'}));
   }
   let p; try{ p = decodeURIComponent(q.url.split('?')[0]); }catch{ p = '/'; }
-  const f = path.join(root, p==='/'?'index.html':p);
+  r.setHeader('X-Content-Type-Options','nosniff');
+  r.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+  if(p==='/anton.woff2'){ r.setHeader('Content-Type','font/woff2'); return fs.createReadStream(path.join(root,'node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2')).pipe(r); }
+  const f = path.join(root, p==='/'?'house.html':p);
   if(!f.startsWith(root+path.sep) || /server\.js|package|node_modules|[\\/]\./.test(f.slice(root.length))) return r.writeHead(404).end();
   fs.readFile(f,(e,d)=>{ if(e) return r.writeHead(404).end(); r.writeHead(200,{'content-type':types[path.extname(f)]||'application/octet-stream'}); r.end(d); });
 });
@@ -26,6 +30,7 @@ function rewind(h,t){                      // where a player was at server time 
   return h[0];
 }
 new WebSocketServer({server:web,maxPayload:65536}).on('connection',ws=>{
+  if(ws.protocol==='volley') return volleyRoom(ws);
   let room = null; ws.hist = [];
   const other = () => rooms.get(room)?.find(x=>x!==ws);
   ws.on('message',raw=>{
@@ -68,4 +73,4 @@ new WebSocketServer({server:web,maxPayload:65536}).on('connection',ws=>{
     if(list.length){ rooms.set(room,list); send(list[0],{k:'left'}); list[0].hist = []; } else rooms.delete(room);
   });
 });
-web.listen(process.env.PORT||3000,()=>console.log('Game on port '+(process.env.PORT||3000)));
+web.listen(process.env.PORT||3100,()=>console.log('Game on port '+(process.env.PORT||3100)));

@@ -108,9 +108,10 @@ window.MRGames = ({root,W,H,video,setMenu,appMenu,dir}) => {
     catch{ say('Practice could not load'); window.mrPlaying = false; appMenu(); }
     loading = false;
   }
-  const games = () => setMenu([['🔫 Light Wars',()=>open('war')],['🎾 Tennis',()=>open('tennis')],['🏸 Badminton',()=>open('badminton')],['⚽ Football',()=>open('football')],['🏠 House games',()=>{ setMenu([]); [['👻 Granny','granny'],['🔫 Light Wars','war'],['⚽ Football','football'],['🏸 Badminton','badminton'],['🎾 Tennis','tennis']].forEach(([t,id],i)=>{
+  const games = () => setMenu([['🔫 Light Wars',()=>open('war')],['🎾 Tennis',()=>open('tennis')],['🏸 Badminton',()=>open('badminton')],['⚽ Football',()=>open('football')],['🏠 House games',()=>{ setMenu([]); [['👻 Granny','granny'],['🔫 Light Wars','war'],['⚽ Football','football'],['🏸 Badminton','badminton'],['🎾 Tennis','tennis'],['Volleyball','volleyball']].forEach(([t,id],i)=>{
       const b = pad(t,'left'); extra.push(b); b.style.cssText += `;display:block;width:60%;height:auto;left:20%;border-radius:14px;bottom:${70-i*13}%`; b.onclick = e=>{ if(id==='football'){ clearExtra(); extra = [pad('⚽ Practice mode','left'),pad('🏟 Match','left')];
         extra.forEach((c,n)=>{ c.style.cssText += `;display:block;width:60%;height:auto;left:20%;border-radius:14px;bottom:${45-n*13}%`; }); extra[0].onclick = practice; extra[1].onclick = ()=>location.href = 'horror.html?game=football'; }
+        else if(id==='tennis'||id==='volleyball') location.href='house.html?game='+id;
         else if(e.isTrusted) location.href = 'horror.html?game='+id; }; }); }],['↩ Apps',appMenu]]);
   // racket: close your fist to hold it, then swing
   function racket(g,p,i,now){
@@ -198,7 +199,7 @@ window.MRGames = ({root,W,H,video,setMenu,appMenu,dir}) => {
       const dt = Math.min(.05,(performance.now()-prev)/1000); prev = performance.now(); ease(dt);
       fps += (1/Math.max(dt,.004)-fps)*.05;
       window.mrHandGap = stage==='play' && game==='war' ? 200 : 0;       // the gun uses buttons, so hands can be read less often
-      if(prac){ three?.render(); prac.frame(g,hands,toScreen,now); return; }
+      if(prac){ window.mrHandGap=110; three?.render(); prac.frame(g,hands,toScreen,now); return; }
       g.textAlign = 'center'; g.font = 'bold 16px sans-serif';
       if(stage!=='play' && !building && ball) ball = null;
       scopeB.style.display = shootB.style.display = game==='war'&&stage==='play'?'block':'none';
