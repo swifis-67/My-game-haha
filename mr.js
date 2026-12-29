@@ -83,6 +83,10 @@ window.startMR = async (shot, onExit) => {
   const appMenu = () => setMenu([['🎮 Games',()=>mg.games()],...apps]);
   const mg = MRGames({root,W,H,video,setMenu,appMenu,dir:()=>dir});
   appMenu();
+  const open = document.createElement('button'); open.textContent = '☰ Menu';        // works even if the palm is missed
+  open.style.cssText = 'position:absolute;z-index:40;top:8px;left:8px';
+  open.onclick = ()=>{ const shown = holo.style.display==='block'; holo.style.display = shown?'none':'block'; menuUntil = shown?0:performance.now()+8000; };
+  root.appendChild(open);
   // camera and hand tracking load while the animation plays
   (async()=>{
     try{
@@ -122,7 +126,7 @@ window.startMR = async (shot, onExit) => {
       const size = Math.hypot(p[0][0]-p[9][0],p[0][1]-p[9][1]), gap = Math.hypot(p[4][0]-p[8][0],p[4][1]-p[8][1]);
       const x = (p[4][0]+p[8][0])/2, y = (p[4][1]+p[8][1])/2, down = gap<size*(pinched[i]?.45:.3);
       const d = j => Math.hypot(p[j][0]-p[0][0],p[j][1]-p[0][1]);
-      if(!down && gap>size*.6 && [8,12,16,20].every(j=>d(j)>d(j-2)*1.25) && (now>menuUntil || holo.hand===i)){
+      if(!down && [8,12,16,20].filter(j=>d(j)>d(j-2)*1.1).length>=3 && (now>menuUntil || holo.hand===i)){
         holo.hand = i; holo.style.display = 'block'; menuUntil = now+3000;          // stays 3s so you can pinch an icon
 
         g.strokeStyle = '#3ff8'; g.beginPath(); g.arc(p[9][0],p[9][1],size*.7,0,7); g.stroke();
