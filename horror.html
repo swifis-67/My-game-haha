@@ -402,13 +402,8 @@ function shoot(){
   if(friend){ if(aimed(V(friend.x,friend.y-.1,friend.z),.28) || aimed(V(friend.x,friend.y-.55,friend.z),.32)) send({k:'hit'}); return; }
   const t = drones.find(x=>aimed(x.m.position,.25)); if(t){ world.remove(t.m); drones.splice(drones.indexOf(t),1); score[0]++; }
 }
-let paused = false, previousAim=null, swingUntil=0;
+let paused = false;
 function arena(dt){
-  if(GAME==='tennis'){
-    const aim=look();
-    if(previousAim && dt>0 && aim.angleTo(previousAim)/dt>2.3) swingUntil=performance.now()+155;
-    previousAim=aim;
-  }
   const p = player(), now = performance.now();
   if(GAME==='war'){
     if(!friend) while(drones.length<3){ const m = new T.Mesh(new T.OctahedronGeometry(.18),new T.MeshStandardMaterial({color:0x444c5c,emissive:0x550011,metalness:.7}));
@@ -420,8 +415,8 @@ function arena(dt){
     say(`❤️${hp}  ${score[0]} - ${score[1]}  ${friend?'⚔ friend':'🤖 drones'}`);
   } else {
     if(ball){
-      const foot = GAME==='football', b = ball, near = foot?Math.hypot(b.x-p.x,b.z-p.z)<.4:Math.hypot(b.x-p.x,b.y-p.y,b.z-p.z)<(GAME==='tennis'?1.75:1.1);
-      if(near && (vel>(foot?.25:.7)||now<swingUntil) && now>(b.cool||0)){ const d = look(), power = 1.5+Math.min(3,vel*1.5);
+      const foot = GAME==='football', b = ball, near = foot?Math.hypot(b.x-p.x,b.z-p.z)<.4:Math.hypot(b.x-p.x,b.y-p.y,b.z-p.z)<1.1;
+      if(near && vel>(foot?.25:.7) && now>(b.cool||0)){ const d = look(), power = 1.5+Math.min(3,vel*1.5);
         b.vx = d.x*power; b.vz = d.z*power; b.vy = foot?0:Math.max(1.5,d.y*power+2); b.cool = now+600; tone(220,.1,.4); send({k:'ball',ball:b}); }
       if(!foot && (b.vx||b.vz)) b.vy -= (GAME==='badminton'?3:5)*dt;
       const nx = b.x+b.vx*dt, nz = b.z+b.vz*dt;

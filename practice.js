@@ -85,26 +85,34 @@ window.MRPractice = async ({root,W,H,video,dir,onExit}) => {
   const hud = document.createElement('div'); hud.style.cssText = 'position:absolute;z-index:42;top:52px;left:8px;right:8px;padding:8px;border-radius:14px;text-align:center;background:#1a1350cc;border:1px solid #22e6ff'; root.appendChild(hud);
   let step = 'area', placed = false, shots = 0, goals = 0, time = 0, power = 0, note = '', noteAt = 0, pose = null, poseAt = 0, cost = 30, feet = {}, seen = 'loading leg tracking';
   const say = t => { note = t; noteAt = performance.now(); };
-  const button = (t,fn) => { const b = document.createElement('button'); b.textContent = t.replace(/^[^A-Za-z]+/,''); b.style.cssText = 'margin:3px;padding:12px;background:#171f31;color:#fff;border:1px solid #ffffff44'; b.onclick = fn; ui.appendChild(b); };
+  const button = (t,fn) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = 'margin:3px;padding:14px;background:linear-gradient(135deg,#2563eb,#7c3aed)'; b.onclick = fn; ui.appendChild(b); };
   let switching = false;
   // ask strictly for the wanted side, then by camera name; Android needs a moment to free the old one
   async function openCamera(on){
-    await Motion.camera(video,on); return video.srcObject;
+    const side = on?'user':'environment', md = navigator.mediaDevices; let error;
+    const tries = [()=>({facingMode:{exact:side},width:{ideal:1280}}), ()=>({facingMode:{exact:side}}),
+      async()=>{ const c = (await md.enumerateDevices()).find(d=>d.kind==='videoinput' && (on?/front|user/i:/back|rear|environment/i).test(d.label)); return c && {deviceId:{exact:c.deviceId}}; }];
+    for(const make of tries){
+      try{ const video = await make(); if(video) return await md.getUserMedia({video,audio:false}); }
+      catch(e){ error = e; await new Promise(r=>setTimeout(r,500)); }
+    }
+    throw error || new Error('no matching camera');
   }
   async function flip(on){
     if(switching) return; switching = true;
-    feet={}; body=[]; say('Switching camera…');
-    let failed;
-    try{ await openCamera(on); front=on; }
-    catch(e){ failed=e; try{ await openCamera(!on); front=!on; }catch{ front=false; } }
-    switching=false;
-    if(!root.isConnected){ Motion.release(video); return false; }
-    window.mrMirror=front; lastFrame=-1;
-    if(dead){ if(front&&on) flip(false); return false; }
-    if(failed){say((on?'Front':'Rear')+' camera: '+failed.message);noteAt+=5000;return false;}
-    return true;
+    video.srcObject?.getTracks().forEach(t=>t.stop()); video.srcObject = null;
+    await new Promise(r=>setTimeout(r,400));
+    let failed = null, s = null;
+    try{ s = await openCamera(on); }
+    catch(e){ failed = e; if(on) s = await openCamera(false).catch(()=>null); }
+    switching = false;
+    if(!root.isConnected) return s?.getTracks().forEach(t=>t.stop());
+    front = on && !failed; window.mrMirror = front; video.style.transform = front?'scaleX(-1)':''; feet = {}; body = [];
+    if(s){ video.srcObject = s; video.play().catch(()=>{}); }
+    if(dead && front) return flip(false);
+    if(failed && !dead){ placed = false; size = 4; buildField(); show('area'); say('Front camera failed: '+failed.name+' '+failed.message); noteAt = performance.now()+8000; }
   }
-  async function juggle(){ if(window.mrMirror&&video.readyState>=2) front=true; else if(!await flip(true))return; size = 3; field.position.set(0,0,-3); field.rotation.y = 0; buildField(); placed = true; air = null; streak = 0; wait = 1.5; show('juggle'); }
+  function juggle(){ flip(true); size = 3; field.position.set(0,0,-3); field.rotation.y = 0; buildField(); placed = true; air = null; streak = 0; wait = 1.5; show('juggle'); }
   // juggling runs in screen space so the ball lines up with your body in the mirror view
   function juggling(dt){
     const r = H*.04, G = H*[.55,.75,1][level];
@@ -142,7 +150,7 @@ window.MRPractice = async ({root,W,H,video,dir,onExit}) => {
       button('✎ Redo area',()=>show('area')); }
     if(s==='juggle'){ say('Prop the phone up, step back 2–3 m');
       button('Level: '+LEVELS[level][0],()=>{ level = (level+1)%3; show('juggle'); });
-      button('📷 Rear camera',async()=>{ if(!await flip(false))return; placed = false; size = 4; buildField(); show('area'); }); }
+      button('📷 Rear camera',()=>{ flip(false); placed = false; size = 4; buildField(); show('area'); }); }
     else button('🤳 Front camera: juggle',juggle);
     button('⬅ Leave',stop);
     deco.visible = s!=='juggle';
@@ -153,27 +161,28 @@ window.MRPractice = async ({root,W,H,video,dir,onExit}) => {
   root.addEventListener('pointerdown',tap);
 
   // body tracking, GPU first then CPU
-  let dead=false,lastFrame=-1;
+  let dead = false;
   (async()=>{ try{
-    pose=await Motion.model(); if(dead) pose.close();
+    const U = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14', M = await import(U+'/vision_bundle.mjs'), files = await M.FilesetResolver.forVisionTasks(U+'/wasm');
+    const make = delegate => M.PoseLandmarker.createFromOptions(files,{baseOptions:{delegate,modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'},runningMode:'VIDEO',numPoses:1,minPosePresenceConfidence:.5,minTrackingConfidence:.5});
+    pose = await make('GPU').catch(()=>make('CPU')); if(dead) pose.close();
   }catch{ seen = 'leg tracking failed: use hand throws'; } })();
 
   function shoot(v){ vel.copy(v); state = 'fly'; scored = false; flight = 0; shots++; power = clamp(v.length()/9,0,1); sound(130,.15,.6); navigator.vibrate?.(30); }
   // feet: smoothed screen position and speed; a kick is a fast foot touching the ball
   function track(g,toScreen,now){
-    if(now-poseAt>190){feet={};body=[];if(pose)seen='Keep legs in view';}
-    if(!pose||switching||video.readyState<2||video.currentTime===lastFrame||now-poseAt<Math.max(30,cost*1.2))return;
-    lastFrame=video.currentTime;
-    const t0=performance.now();let l;
-    try{l=pose.detectForVideo(video,t0).landmarks[0]}catch{return}
-    cost=cost*.8+(performance.now()-t0)*.2; poseAt=now;
+    if(!pose || now-poseAt<Math.max(33,cost*2) || !video.videoWidth) return;
+    const t0 = performance.now(), l = pose.detectForVideo(video,t0).landmarks[0]; cost = cost*.8+(performance.now()-t0)*.2; poseAt = now;
     const names = [];
-    body = l ? [25,26].filter(i=>l[i].visibility>.5).map(i=>toScreen(l[i])) : [];
+    body = l ? [0,25,26].filter(i=>l[i].visibility>.5).map(i=>toScreen(l[i])) : [];
     for(const [side,ids] of [['Left',[31,29,27]],['Right',[32,30,28]]]){
-      const old=feet[side], next=Motion.point(l,ids,toScreen,old,now,H);
-      if(!next){if(!old||now-old.t>95) delete feet[side];continue;}
-      names.push(side+' foot'); feet[side]=next;
-      const {x,y,vx,vy,sp,fresh}=next;
+      const i = l && ids.find(i=>l[i].visibility>.6), old = feet[side];
+      if(i===undefined || i===null || !l){ delete feet[side]; continue; }
+      names.push(side+(i>30?' toe':i>28?' heel':' ankle'));
+      const q = toScreen(l[i]), fresh = !old || old.id!==i || now-old.t>250, k = .65;
+      const x = fresh?q[0]:old.x+(q[0]-old.x)*k, y = fresh?q[1]:old.y+(q[1]-old.y)*k, s = fresh?1:(now-old.t)/1000;
+      const vx = fresh?0:(x-old.x)/s/H, vy = fresh?0:(y-old.y)/s/H, sp = Math.hypot(vx,vy);
+      feet[side] = {x,y,id:i,t:now,vx,vy,sp};
       const at = screen(ball.position);
       if(step!=='play' || held>=0 || !at || fresh || sp<.6 || sp>6 || (state==='fly'&&flight<.6)) continue;
       // closest distance from the ball to the path the foot just moved along
@@ -232,23 +241,23 @@ window.MRPractice = async ({root,W,H,video,dir,onExit}) => {
   function stop(){ if(dead) return; dead = true; if(front) flip(false); root.removeEventListener('pointerdown',tap); pose?.close(); clear(scene); map.dispose(); ren.dispose(); ren.forceContextLoss(); ren.domElement.remove(); ui.remove(); hud.remove(); ac?.close(); onExit(); }
   buildField(); show('area');
   let prev = performance.now(), base = null, shown = 0;
-  return { stop,juggle,
+  return { stop,
     frame(g,hands,toScreen,now){
       const dt = Math.min(.05,(performance.now()-prev)/1000); prev = performance.now();
       const d = front?null:dir(); cam.position.y = front?1:1.4; if(d){ base ??= d[0]; cam.rotation.set(d[1],base-d[0],0); } else cam.rotation.set(front?-.12:-.5,0,0);
       cam.updateMatrixWorld();
       track(g,toScreen,now);
       if(step==='play'){ time += dt; throwing(hands,now); for(let i=0;i<4;i++) physics(dt/4); }
-      if(step==='juggle'&&!switching) juggling(dt);
+      if(step==='juggle') juggling(dt);
       walls.forEach(m=>m.opacity += (.12-m.opacity)*.1);
       if(front){ g.fillStyle = '#22e6ff66'; g.fillRect(0,0,6,H); g.fillRect(W-6,0,6,H); }
       if(keeper) keeper.position.x = Math.sin(now/650)*(gw*LEVELS[level][1]/2-.15);
       if(party>0){ party -= dt; const a = confetti.geometry.attributes.position; bits.forEach((v,i)=>{ v.y -= 4*dt; a.setXYZ(i,a.getX(i)+v.x*dt,Math.max(0,a.getY(i)+v.y*dt),a.getZ(i)+v.z*dt); }); a.needsUpdate = true; confetti.visible = party>0; }
-      for(const f of Object.values(feet)){ if(f.px!=null){g.strokeStyle='#39ff8888'; g.lineWidth=7;g.beginPath();g.moveTo(f.px,f.py);g.lineTo(f.x,f.y);g.stroke();} g.strokeStyle = '#39ff88'; g.lineWidth = 3; g.beginPath(); g.arc(f.x,f.y,H*.025,0,7); g.stroke(); }
+      for(const f of Object.values(feet)){ g.strokeStyle = '#39ff88'; g.lineWidth = 3; g.beginPath(); g.arc(f.x,f.y,H*.025,0,7); g.stroke(); }
       if(now-shown>100){ shown = now;
         const far = Math.hypot(ball.position.x-goal.position.x,ball.position.z-goal.position.z).toFixed(1), clock = `${time/60|0}:${String(time%60|0).padStart(2,'0')}`;
-        hud.textContent = (step==='juggle' ? `Juggles ${streak} · best ${best} ` : '') + (step==='play' ? `⚽ ${goals}/${shots} · ${shots?Math.round(goals/shots*100):0}% · ${clock} · ${far} m · power ${'▮'.repeat(Math.round(power*8))||'–'} ` : '')
-          + (now-noteAt<3500?` ${note} `:'') + ` | ${seen.replace(/^[^A-Za-z]+/,'')}${hands.length?' · hand seen':''}`; }
+        hud.textContent = (step==='juggle' ? `🤹 ${streak} · best ${best} ` : '') + (step==='play' ? `⚽ ${goals}/${shots} · ${shots?Math.round(goals/shots*100):0}% · ${clock} · ${far} m · power ${'▮'.repeat(Math.round(power*8))||'–'} ` : '')
+          + (now-noteAt<3500?` ${note} `:'') + ` | ${seen} · ${hands.length?'✋ hand seen':'✋ none'}`; }
       ren.render(scene,cam);
     }
   };
