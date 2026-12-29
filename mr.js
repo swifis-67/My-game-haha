@@ -112,7 +112,7 @@ window.startMR = async (shot, onExit) => {
     g.fillStyle = '#fff'; g.font = '16px sans-serif'; g.textAlign = 'center'; g.fillText(msg || (now>menuUntil?'Show your open palm for apps':''),W/2,24);
     for(const w of root.querySelectorAll('.win')){ if(!dir) break; w.at ||= [...dir]; home = w.at;
       const dx = Math.atan2(Math.sin(dir[0]-home[0]),Math.cos(dir[0]-home[0])); w.style.translate = `${-dx*W/1.15}px ${(dir[1]-home[1])*H/.75}px`; }
-    if(now>menuUntil) holo.style.display = 'none';
+    if(now>menuUntil || window.mrPlaying) holo.style.display = 'none';
     if(model && video.videoWidth && now-last>50){ last = now; hands = model.detectForVideo(video,performance.now()).landmarks; }
     const sc = Math.max(W/video.videoWidth,H/video.videoHeight), ox = (W-video.videoWidth*sc)/2, oy = (H-video.videoHeight*sc)/2;
     const seen = [];
@@ -126,7 +126,7 @@ window.startMR = async (shot, onExit) => {
       const size = Math.hypot(p[0][0]-p[9][0],p[0][1]-p[9][1]), gap = Math.hypot(p[4][0]-p[8][0],p[4][1]-p[8][1]);
       const x = (p[4][0]+p[8][0])/2, y = (p[4][1]+p[8][1])/2, down = gap<size*(pinched[i]?.45:.3);
       const d = j => Math.hypot(p[j][0]-p[0][0],p[j][1]-p[0][1]);
-      if(!down && [8,12,16,20].filter(j=>d(j)>d(j-2)*1.1).length>=3 && (now>menuUntil || holo.hand===i)){
+      if(!window.mrPlaying && !down && [8,12,16,20].filter(j=>d(j)>d(j-2)*1.1).length>=3 && (now>menuUntil || holo.hand===i)){
         holo.hand = i; holo.style.display = 'block'; menuUntil = now+3000;          // stays 3s so you can pinch an icon
 
         g.strokeStyle = '#3ff8'; g.beginPath(); g.arc(p[9][0],p[9][1],size*.7,0,7); g.stroke();
