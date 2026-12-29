@@ -2,14 +2,14 @@
 <style>body{margin:0;background:#07070c;color:#fff;font:15px sans-serif}#ui{position:fixed;inset:0;pointer-events:none;text-align:center}
 #top{padding:36px 8px;text-shadow:0 0 6px #000;font-size:17px}#bar{position:absolute;bottom:14px;left:0;right:0;display:flex;gap:8px;overflow-x:auto;white-space:nowrap;padding:8px;justify-content:safe center;pointer-events:auto;touch-action:pan-x}#bar button{flex:none}
 button{border:1px solid #4cf;border-radius:12px;background:#0a2a44cc;color:#fff;padding:11px;font-size:14px}#dark{position:absolute;inset:0;background:radial-gradient(circle,#0000 25%,#000d 80%);display:none}</style>
-<div id="ui"><div id="dark"></div><div id="top">Granny House MR</div><div id="bar"><input id="code" inputmode="numeric" maxlength="6" placeholder="Party code" style="width:110px;border-radius:12px;padding:8px"><button id="go">▶ Start AR</button><button onclick="location.href='/'">⬅ Game</button></div></div>
+<div id="ui"><div id="dark"></div><div id="top">Granny House MR</div><div id="bar"><button id="make">🔢 Make code</button><input id="code" inputmode="numeric" maxlength="6" placeholder="Party code" style="width:110px;border-radius:12px;padding:8px"><button id="go">▶ Start AR</button><button onclick="location.href='/'">⬅ Game</button></div></div>
 <script type="module">
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const $ = i=>document.getElementById(i), say = t=>$('top').textContent = t, V = (x=0,y=0,z=0)=>new T.Vector3(x,y,z);
+const GAME = new URLSearchParams(location.search).get('game')||'granny', KEY = GAME==='granny'?'grannyMap':'map_'+GAME;
 const TYPES = {hide:['🛏 Hide',1,.9,1],spot:['📦 Item spot',.3,.3,.3],wall:['🧱 Wall',1,2.2,.12],door:['🚪 Exit door',.9,2,.1],vent:['🌀 Vent',.6,.4,.1],plug:['🔌 Plug',.2,.3,.1],table:['🪑 Table',1,.75,.6],block:['⬛ Block',.5,.5,.5],spawn:['👵 Granny spawn',.4,1.5,.4],crate:['📦 Crate',.5,.5,.5],low:['🚧 Barrier',1,.5,.25],pillar:['🏛 Pillar',.3,1.8,.3],goal:['🥅 Goal',1.2,.9,.3],keeper:['🧤 Keeper line',1.2,.05,.1],start:['🚩 Start point',.3,.02,.3]};
 const PICK = {war:['wall','crate','low','pillar','block','table','spawn'],football:['goal','keeper','start','wall','low','block'],badminton:['start','wall','low','pillar','block'],tennis:['start','wall','low','pillar','block']}[GAME];
 const LOOT = {key:'🔑 Key',screw:'🪛 Screwdriver',fuse:'⚡ Fuse',battery:'🔋 Battery',note:'📜 Note'};
-const GAME = new URLSearchParams(location.search).get('game')||'granny', KEY = GAME==='granny'?'grannyMap':'map_'+GAME;
 let map = {items:[],crumbs:[]}; try{ map = JSON.parse(localStorage.getItem(KEY))||map; map.scan ||= JSON.parse(localStorage.getItem('grannyMap'))?.scan; }catch{}
 const save = ()=>{ try{ localStorage.setItem(KEY,JSON.stringify(map)); }catch{} };
 const renderer = new T.WebGLRenderer({antialias:true,alpha:true}); renderer.xr.enabled = true; renderer.setSize(innerWidth,innerHeight); document.body.prepend(renderer.domElement);
@@ -188,7 +188,10 @@ function step(dt){
   if(paused){ say(me?'⛔ MOVE FROM THE OBJECT YOU ARE INSIDE':'⛔ Somebody is going through an object. Game paused.'); return; }
   GAME==='granny' ? update(dt) : arena(dt);
 }
+$('top').textContent = {granny:'👻 Granny House',war:'🔫 Light Wars',football:'⚽ Football',badminton:'🏸 Badminton',tennis:'🎾 Tennis'}[GAME]+' · leave code empty to play solo';
+$('make').onclick = ()=>{ $('code').value = String(Math.floor(100000+Math.random()*900000)); say('Send '+$('code').value+' to your friend, then tap Start AR'); };
 $('go').onclick = async ()=>{
+  say('Starting AR...');
   join($('code').value.trim());
   try{
     au = new AudioContext();
