@@ -86,12 +86,31 @@ window.MRPractice = async ({root,W,H,video,dir,onExit}) => {
   let step = 'area', placed = false, shots = 0, goals = 0, time = 0, power = 0, note = '', noteAt = 0, pose = null, poseAt = 0, cost = 30, feet = {}, seen = 'loading leg tracking';
   const say = t => { note = t; noteAt = performance.now(); };
   const button = (t,fn) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = 'margin:3px;padding:14px;background:linear-gradient(135deg,#2563eb,#7c3aed)'; b.onclick = fn; ui.appendChild(b); };
+  let switching = false;
+  // ask strictly for the wanted side, then by camera name; Android needs a moment to free the old one
+  async function openCamera(on){
+    const side = on?'user':'environment', md = navigator.mediaDevices; let error;
+    const tries = [()=>({facingMode:{exact:side},width:{ideal:1280}}), ()=>({facingMode:{exact:side}}),
+      async()=>{ const c = (await md.enumerateDevices()).find(d=>d.kind==='videoinput' && (on?/front|user/i:/back|rear|environment/i).test(d.label)); return c && {deviceId:{exact:c.deviceId}}; }];
+    for(const make of tries){
+      try{ const video = await make(); if(video) return await md.getUserMedia({video,audio:false}); }
+      catch(e){ error = e; await new Promise(r=>setTimeout(r,500)); }
+    }
+    throw error || new Error('no matching camera');
+  }
   async function flip(on){
-    front = on; video.srcObject?.getTracks().forEach(t=>t.stop());
-    try{ const s = await navigator.mediaDevices.getUserMedia({video:{facingMode:on?'user':'environment',width:{ideal:1280}}});
-      if(!root.isConnected) return s.getTracks().forEach(t=>t.stop());
-      video.srcObject = s; window.mrMirror = on; video.style.transform = on?'scaleX(-1)':''; await video.play(); feet = {}; }
-    catch{ say('Could not open that camera'); if(on && !dead){ await flip(false); show('area'); } }
+    if(switching) return; switching = true;
+    video.srcObject?.getTracks().forEach(t=>t.stop()); video.srcObject = null;
+    await new Promise(r=>setTimeout(r,400));
+    let failed = null, s = null;
+    try{ s = await openCamera(on); }
+    catch(e){ failed = e; if(on) s = await openCamera(false).catch(()=>null); }
+    switching = false;
+    if(!root.isConnected) return s?.getTracks().forEach(t=>t.stop());
+    front = on && !failed; window.mrMirror = front; video.style.transform = front?'scaleX(-1)':''; feet = {}; body = [];
+    if(s){ video.srcObject = s; video.play().catch(()=>{}); }
+    if(dead && front) return flip(false);
+    if(failed && !dead){ placed = false; size = 4; buildField(); show('area'); say('Front camera failed: '+failed.name+' '+failed.message); noteAt = performance.now()+8000; }
   }
   function juggle(){ flip(true); size = 3; field.position.set(0,0,-3); field.rotation.y = 0; buildField(); placed = true; air = null; streak = 0; wait = 1.5; show('juggle'); }
   // juggling runs in screen space so the ball lines up with your body in the mirror view
