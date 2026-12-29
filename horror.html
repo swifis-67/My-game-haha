@@ -1,12 +1,12 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Granny House MR</title>
 <style>body{margin:0;background:#07070c;color:#fff;font:15px sans-serif}#ui{position:fixed;inset:0;pointer-events:none;text-align:center}
-#top{padding:36px 8px;text-shadow:0 0 6px #000;font-size:17px}#bar{position:absolute;bottom:10px;width:100%;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;pointer-events:auto}
+#top{padding:36px 8px;text-shadow:0 0 6px #000;font-size:17px}#bar{position:absolute;bottom:14px;left:0;right:0;display:flex;gap:8px;overflow-x:auto;white-space:nowrap;padding:8px;justify-content:safe center;pointer-events:auto;touch-action:pan-x}#bar button{flex:none}
 button{border:1px solid #4cf;border-radius:12px;background:#0a2a44cc;color:#fff;padding:11px;font-size:14px}#dark{position:absolute;inset:0;background:radial-gradient(circle,#0000 25%,#000d 80%);display:none}</style>
 <div id="ui"><div id="dark"></div><div id="top">Granny House MR</div><div id="bar"><button id="go">👻 Start AR</button><button onclick="location.href='/'">⬅ Game</button></div></div>
 <script type="module">
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const $ = i=>document.getElementById(i), say = t=>$('top').textContent = t, V = (x=0,y=0,z=0)=>new T.Vector3(x,y,z);
-const TYPES = {hide:['🛏 Hide',1,.9,1],spot:['📦 Item spot',.3,.3,.3],wall:['🧱 Wall',1,2.2,.12],door:['🚪 Exit door',.9,2,.1],vent:['🌀 Vent',.6,.4,.1],plug:['🔌 Plug',.2,.3,.1],table:['🪑 Table',1,.75,.6]};
+const TYPES = {hide:['🛏 Hide',1,.9,1],spot:['📦 Item spot',.3,.3,.3],wall:['🧱 Wall',1,2.2,.12],door:['🚪 Exit door',.9,2,.1],vent:['🌀 Vent',.6,.4,.1],plug:['🔌 Plug',.2,.3,.1],table:['🪑 Table',1,.75,.6],block:['⬛ Block',.5,.5,.5],spawn:['👵 Granny spawn',.4,1.5,.4]};
 const LOOT = {key:'🔑 Key',screw:'🪛 Screwdriver',fuse:'⚡ Fuse',battery:'🔋 Battery',note:'📜 Note'};
 let map = {items:[],crumbs:[]}; try{ map = JSON.parse(localStorage.getItem('grannyMap'))||map; }catch{}
 const save = ()=>{ try{ localStorage.setItem('grannyMap',JSON.stringify(map)); }catch{} };
@@ -29,7 +29,16 @@ let mode = 'align', first = null, tool = 'hide', hit = null, g = null, last = 0,
 function buttons(list){ $('bar').textContent = ''; for(const [t,f] of list){ const b = document.createElement('button'); b.textContent = t; b.onclick = f; $('bar').appendChild(b); } }
 function build(){ mode = 'build'; g = null; ghost.visible = false; $('dark').style.display = 'none'; draw(); holo.visible = true;
   say('Aim the ring, tap to place. Walk every room so she learns the path.');
-  buttons([...Object.entries(TYPES).map(([k,v])=>[v[0],()=>{ tool = k; say('Placing '+v[0]); }]),['↩ Undo',()=>{ map.items.pop(); save(); draw(); }],['🗑 Clear',()=>{ map = {items:[],crumbs:[]}; save(); draw(); }],['▶ PLAY',play]]); }
+  buttons([...Object.entries(TYPES).map(([k,v])=>[v[0],()=>{ tool = k; say('Placing '+v[0]); }]),['↩ Undo',()=>{ map.items.pop(); save(); draw(); }],['🗑 Clear',()=>{ map = {items:[],crumbs:[]}; marks.clear(); save(); draw(); }],['📡 Scan house',scan],['▶ PLAY',play]]); }
+function scan(){ mode = 'scan'; holo.visible = true; say('Walk slowly. Point at floor, walls and furniture. Blue = wall, purple = furniture.'); buttons([['✔ Done scanning',()=>{ save(); build(); }],['🗑 Rescan',()=>{ map.scan = {}; marks.clear(); }]]); }
+// scanned surfaces, kept as 25 cm cells
+const marks = new T.Group(); world.add(marks); const dot = new T.BoxGeometry(.18,.18,.18);
+const cell = (x,z)=>Math.round(x*4)+','+Math.round(z*4);
+function mark(k){ const [x,y,z,t] = map.scan[k]; const m = new T.Mesh(dot,new T.MeshBasicMaterial({color:t==='w'?0x33ccff:0xbb55ff,wireframe:true})); m.position.set(x,y,z); marks.add(m); }
+const solid = (x,z)=>!!map.scan?.[cell(x,z)];
+function learn(m){ const e = m.elements, l = world.worldToLocal(V(e[12],e[13],e[14])), height = e[13], up = e[5];
+  const t = Math.abs(up)<.4 && height>.2 ? 'w' : up>.8 && height>.25 && height<1.1 ? 'f' : null; if(!t) return;
+  map.scan ||= {}; const k = cell(l.x,l.z); if(!map.scan[k]){ map.scan[k] = [+l.x.toFixed(2),+l.y.toFixed(2),+l.z.toFixed(2),t]; mark(k); } }
 function play(){
   const count = t=>map.items.filter(i=>i.t===t).length;
   if(count('spot')<5||!count('hide')||!count('door')||!count('plug')||!count('vent')||map.crumbs.length<6) return say('Need 5 item spots, a hide spot, door, plug, vent, and walk around more.');
@@ -37,12 +46,13 @@ function play(){
   mode = 'play'; holo.visible = false; $('dark').style.display = 'block'; buttons([['⬅ Edit map',build]]);
   g = {lives:5,have:new Set(),power:false,loot:Object.keys(LOOT).map((k,i)=>({k,at:spots[i]})),grace:12,seen:-9,t:0,goal:null,found:false};
   g.loot.forEach(l=>{ l.m = box(.14,.14,.14,0xffdd33); l.m.position.set(l.at.x,l.at.y+.2,l.at.z); world.add(l.m); l.m.visible = false; });
-  g.spawn = farthest(player()); ghost.position.set(g.spawn[0],g.spawn[1],g.spawn[2]);
+  const sp = map.items.find(i=>i.t==='spawn'); g.spawn = sp?[sp.x,sp.y,sp.z]:farthest(player()); ghost.position.set(g.spawn[0],g.spawn[1],g.spawn[2]);
 }
 const player = ()=>world.worldToLocal(cam.position.clone());
 const flat = (a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
 const farthest = p=>map.crumbs.reduce((a,c)=>flat(c,[p.x,0,p.z])>flat(a,[p.x,0,p.z])?c:a);
 function sees(a,b){                                   // blocked if a wall stands between
+  for(let i=1;i<20;i++){ const k = i/20, x = a[0]+(b[0]-a[0])*k, z = a[2]+(b[2]-a[2])*k; if(map.scan?.[cell(x,z)]?.[3]==='w') return false; }
   return !map.items.some(w=>{ if(w.t!=='wall') return false; const side = p=>{ const x = p[0]-w.x, z = p[2]-w.z, c = Math.cos(w.r), s = Math.sin(w.r); return [x*c-z*s,x*s+z*c]; };
     const [ax,az] = side(a), [bx,bz] = side(b); if(az*bz>=0) return false; return Math.abs(ax+(bx-ax)*az/(az-bz))<.55; }); }
 function route(from,to){                              // walk along the path you walked
@@ -61,7 +71,8 @@ function update(dt){
     if(!chase && (!g.goal || flat(gp,g.goal)<.25)) g.goal = map.crumbs[Math.random()*map.crumbs.length|0];
     const target = chase ? (sees(gp,p)?p:route(gp,p)) : route(gp,g.goal), dx = target[0]-gp[0], dz = target[2]-gp[2], n = Math.hypot(dx,dz)||1, step = Math.min(n,(chase?.65:.35)*dt);
     if(n<.2 && !chase) g.goal = null;
-    ghost.position.x += dx/n*step; ghost.position.z += dz/n*step; ghost.rotation.y = Math.atan2(dx,dz); }
+    const nx = ghost.position.x+dx/n*step, nz = ghost.position.z+dz/n*step;
+    if(!solid(nx,nz)) { ghost.position.x = nx; ghost.position.z = nz; } else g.goal = null; ghost.rotation.y = Math.atan2(dx,dz); }
   ghost.position.y += ((map.crumbs[0][1])+Math.sin(g.t*3)*.05-ghost.position.y)*.2;
   ghost.visible = g.grace<0 && sees(p,gp);
   if(g.grace<0 && d<.7 && (!hide||g.found) && sees(gp,p)){ scream(); g.lives--; if(!g.lives) return end('💀 She got you. Game over.'); g.grace = 8; g.seen = -9; g.found = false; const s = farthest(v); ghost.position.set(s[0],s[1],s[2]); }
@@ -78,13 +89,15 @@ $('go').onclick = async ()=>{
     au = new AudioContext();
     const s = await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local-floor','hit-test'],optionalFeatures:['dom-overlay'],domOverlay:{root:$('ui')}});
     renderer.xr.setReferenceSpaceType('local-floor'); await renderer.xr.setSession(s);
-    const source = await s.requestHitTestSource({space:await s.requestReferenceSpace('viewer')});
+    const viewer = await s.requestReferenceSpace('viewer'), source = await s.requestHitTestSource({space:viewer});
+    const extra = [];                                       // more rays so scanning covers a wider area
+    for(const [x,y] of [[.35,0],[-.35,0],[0,.45],[0,-.45]]) try{ extra.push(await s.requestHitTestSource({space:viewer,offsetRay:new XRRay({x:0,y:0,z:0},{x,y,z:-1})})); }catch{}
     $('bar').addEventListener('beforexrselect',e=>e.preventDefault()); buttons([]); world.visible = false; mode = 'align'; first = null;
     say('Tap a floor mark you can find again (mark 1)');
     s.addEventListener('select',()=>{
       if(!ret.visible) return; const at = V().setFromMatrixPosition(ret.matrix);
       if(mode==='align'){ if(!first){ first = at; return say('Now tap mark 2, about 1 metre away'); }
-        world.position.copy(first); world.rotation.y = Math.atan2(-(at.z-first.z),at.x-first.x); world.visible = true; world.updateMatrixWorld(); return build(); }
+        world.position.copy(first); world.rotation.y = Math.atan2(-(at.z-first.z),at.x-first.x); world.visible = true; world.updateMatrixWorld(); marks.clear(); Object.keys(map.scan||{}).forEach(mark); return build(); }
       if(mode==='build'){ const l = world.worldToLocal(at.clone()), dir = V().setFromMatrixColumn(cam.matrixWorld,2);
         map.items.push({t:tool,x:l.x,y:l.y,z:l.z,r:Math.atan2(dir.x,dir.z)-world.rotation.y}); save(); draw(); } });
     s.addEventListener('end',()=>location.reload());
@@ -93,6 +106,8 @@ $('go').onclick = async ()=>{
       const pose = frame.getViewerPose(space); if(pose){ const t = pose.transform; cam.position.copy(t.position); cam.quaternion.copy(t.orientation); cam.updateMatrixWorld(); }
       hit = frame.getHitTestResults(source)[0]; ret.visible = !!hit && mode!=='play'; if(hit){ ret.matrix.fromArray(hit.getPose(space).transform.matrix); if(mode==='play') ret.visible = false; else ret.visible = true; }
       if(mode==='build'){ const p = player(), c = [p.x,0,p.z]; const floor = 0; c[1] = floor-world.position.y; if(!map.crumbs.some(q=>flat(q,c)<.6)){ map.crumbs.push(c); save(); } }
+      if(mode==='scan') for(const src of [source,...extra]){ const h = frame.getHitTestResults(src)[0]; if(h) learn(new T.Matrix4().fromArray(h.getPose(space).transform.matrix)); }
+      marks.visible = mode==='scan'||mode==='build';
       if(mode==='play') update(dt);
       renderer.render(scene,cam);
     });

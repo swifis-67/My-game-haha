@@ -51,18 +51,28 @@ window.MRGames = ({root,W,H,video,setMenu,appMenu,dir}) => {
   }
   // cover blocks are stored as directions in the room, so they stay put when you turn
   let blocks = [], base = null, mode = 'solo', stage = null, owner = true, allowed = false, building = false, goal = .5, drones = [];
+  const keeperAt = () => goal+Math.sin(performance.now()/700)*.14;
   const turn = () => { const d = dir(); if(!d) return [0,0]; base ||= [...d]; return [eased[0], eased[1]]; };
   let eased = [0,0];
   const ease = dt => { const d = dir(); if(!d) return; base ||= [...d]; const k = 1-Math.exp(-dt*25);
     eased[0] += Math.atan2(Math.sin(d[0]-base[0]-eased[0]),Math.cos(d[0]-base[0]-eased[0]))*k; eased[1] += (d[1]-base[1]-eased[1])*k; };
   const toScreen2 = (y,p) => { const t = turn(); return [W/2+(y-t[0])*W/1.15*zoom, H/2-(p-t[1])*H/.75*zoom]; };
-  const rect = b => { const [x,y] = toScreen2(b[0],b[1]), w = W*.22*zoom, h = H*.28*zoom; return [x-w/2,y-h/2,w,h]; };
+  const rect = b => { const [x,y] = toScreen2(b[0],b[1]), [sw,sh] = SIZE[b[2]]||SIZE.crate, w = W*sw*zoom, h = H*sh*zoom; return [x-w/2,y-h/2,w,h]; };
   const covered = (x,y) => blocks.some(b=>{ const r = rect(b); return x>r[0]&&x<r[0]+r[2]&&y>r[1]&&y<r[1]+r[3]; });
   // lobby: pick mode and gun, build the map, then start
   const panel = document.createElement('div'); panel.className = 'win';
   panel.style.cssText = 'left:50%;top:50%;transform:translate(-50%,-50%);animation:none;display:none;padding:10px;text-align:center;max-height:80vh;overflow:auto'; root.appendChild(panel);
   const leave = pad('⬅ Leave','left'); leave.style.cssText += ';bottom:auto;top:56px;width:auto;height:auto;border-radius:12px';
   const doneB = pad('✔ Done','right');
+  const tray = document.createElement('div'); tray.className = 'tray';
+  tray.style.cssText = 'position:absolute;z-index:36;left:8px;right:112px;bottom:24px;display:none;gap:8px;overflow-x:auto;white-space:nowrap;touch-action:pan-x;padding:6px'; root.appendChild(tray);
+  const SIZE = {crate:[.22,.28],wall:[.3,.62],low:[.42,.16],pillar:[.1,.6]};
+  let tool = 'crate', keeper = .06, startLine = .8;
+  function fill(){ const list = game==='war' ? [['crate','📦 Crate'],['wall','🧱 Wall'],['low','🚧 Barrier'],['pillar','🏛 Pillar']]
+      : game==='football' ? [['area','⬛ Play area'],['goal','🥅 Goal'],['keeper','🧤 Keeper line'],['start','🚩 Start line']] : [['area','⬛ Court']];
+    if(!list.some(t=>t[0]===tool)) tool = list[0][0]; tray.textContent = '';
+    for(const [id,label] of list){ const b = document.createElement('button'); b.textContent = label; b.style.cssText = 'flex:none'+(tool===id?';outline:2px solid #6ff':'');
+      b.onclick = ()=>{ tool = id; if(id==='area') mark(); else say('Tap to place: '+label); fill(); }; tray.appendChild(b); } }
   function lobby(){
     stage = 'lobby'; window.mrPlaying = true; building = false; ball = null;
     panel.textContent = ''; panel.style.display = 'block';
@@ -75,7 +85,7 @@ window.MRGames = ({root,W,H,video,setMenu,appMenu,dir}) => {
     if(game==='war') row(Object.entries(GUNS).map(([n,g])=>[n+(own.includes(n)?'':' 🪙'+g.cost),()=>{
       if(!own.includes(n)){ if(coins<g.cost) return say('Not enough coins'); earn(-g.cost); own.push(n); keep('mrGuns',own); } gun = n; keep('mrGun',n); lobby(); },gun===n]));
     row([['🧱 Customize',()=>{ if(!owner && !allowed) return say('Ask your friend for permission'); building = true; panel.style.display = 'none';
-        if(game==='war') say('Tap to place cover on real objects. Tap a block to remove it.',6000); else if(!court) mark(); else say('Tap where the goal goes'); }],
+        fill(); if(game==='war') say('Swipe the bar, pick an item, tap to place. Tap it again to remove.',6000); else if(!court) mark(); }],
       ['▶ PLAY',()=>{ if(mode==='pvp' && !friend()) return say('No friend connected'); if(mode==='pvp') send({k:'start',name:game}); play(); }]]);
   }
   function play(){
@@ -88,7 +98,7 @@ window.MRGames = ({root,W,H,video,setMenu,appMenu,dir}) => {
   leave.onclick = ()=>{ if(stage==='play') lobby(); else quit(); };
   doneB.onclick = ()=>lobby();
   const open = name => { game = name; owner = true; allowed = false; setMenu([]); lobby(); };
-  const games = () => setMenu([['🔫 Light Wars',()=>open('war')],['🎾 Tennis',()=>open('tennis')],['🏸 Badminton',()=>open('badminton')],['⚽ Football',()=>open('football')],['↩ Apps',appMenu]]);
+  const games = () => setMenu([['🔫 Light Wars',()=>open('war')],['🎾 Tennis',()=>open('tennis')],['🏸 Badminton',()=>open('badminton')],['⚽ Football',()=>open('football')],['👻 Horror house',()=>{ const b = pad('👻 Tap with your finger to enter Horror','left'); b.style.cssText += ';display:block;width:auto;height:auto;border-radius:14px;bottom:40%;left:12%'; setMenu([]); b.onclick = e=>{ if(e.isTrusted) location.href = 'horror.html'; }; }],['↩ Apps',appMenu]]);
   // racket: close your fist to hold it, then swing
   function racket(g,p,i,now){
     const d = j => Math.hypot(p[j][0]-p[0][0],p[j][1]-p[0][1]), size = d(9);
@@ -116,13 +126,14 @@ window.MRGames = ({root,W,H,video,setMenu,appMenu,dir}) => {
     const q = mix(mix(a,b,u),mix(d,c,u),v); return [q[0]+dx,q[1]+dy]; };
   function serve(mine){
     if(!court) return mark();
-    ball = {u:.5,v:mine?.8:.05,to:mine?0:1,du:(Math.random()-.5)*.3,sp:game==='football'?.45:game==='tennis'?.55:.42,wait:false};
+    ball = {u:.5,v:mine?(game==='football'?startLine:.8):.05,to:mine?0:1,du:(Math.random()-.5)*.3,sp:game==='football'?.45:game==='tennis'?.55:.42,wait:false};
     if(mine && friend()){ send({k:'ball',u:.5,du:-ball.du,sp:ball.sp}); ball.wait = true; }
   }
   window.mrData = d => {
     friendAt = performance.now();
     if(d.k==='open'){ game = d.name; owner = false; allowed = false; mode = 'pvp'; blocks = d.blocks||[]; setMenu([]); lobby(); say('Your friend invited you'); }
     if(d.k==='perm'){ allowed = !!d.on; say(allowed?'You can customize now':'Customize turned off'); }
+    if(d.k==='pitch'){ goal = +d.goal; keeper = +d.keeper; startLine = +d.startLine; }
     if(d.k==='map') blocks = (d.blocks||[]).slice(0,30);
     if(d.k==='start' && game===d.name) play();
     if(d.k==='hit' && game==='war' && stage==='play'){ hp -= Math.max(0,Math.min(80,+d.dmg||0)); flash = {t:performance.now()};
@@ -151,13 +162,17 @@ window.MRGames = ({root,W,H,video,setMenu,appMenu,dir}) => {
     const part = struckBody(x,y);                  // the centre stays the centre when zoomed
     if(part){ const dmg = gn.dmg*part; send({k:'hit',dmg}); foe = Math.max(0,foe-dmg); say(part===2?'HEADSHOT':'Hit',500); }
   }
-  const tap = e => { if(e.target.closest('button,input,.win')) return;
+  const tap = e => { if(e.target.closest('button,input,.win,.tray')) return;
     if(marks){ marks.push([e.clientX,e.clientY]); if(marks.length===4){ const d = dir(); court = {p:marks,at:d&&[...d]}; marks = null; say(building&&game==='football'?'Now tap where the goal goes':'Court ready'); } return; }
     if(!building) return;
     if(game==='war'){ const t = turn(), at = blocks.findIndex(b=>{ const r = rect(b); return e.clientX>r[0]&&e.clientX<r[0]+r[2]&&e.clientY>r[1]&&e.clientY<r[1]+r[3]; });
-      if(at>=0) blocks.splice(at,1); else if(blocks.length<30) blocks.push([t[0]+(e.clientX-W/2)/(W/1.15), t[1]-(e.clientY-H/2)/(H/.75)]);
+      if(at>=0) blocks.splice(at,1); else if(blocks.length<30) blocks.push([t[0]+(e.clientX-W/2)/(W/1.15), t[1]-(e.clientY-H/2)/(H/.75), tool]);
       send({k:'map',blocks}); }
-    else if(court){ const a = spot(0,0)[0], b = spot(1,0)[0]; goal = Math.max(.15,Math.min(.85,(e.clientX-a)/(b-a||1))); say('Goal placed'); } };
+    else if(court && game==='football'){ const a = spot(0,0)[0], b = spot(1,0)[0], top = spot(.5,0)[1], bot = spot(.5,1)[1], v = (e.clientY-top)/(bot-top||1);
+      if(tool==='goal') goal = Math.max(.15,Math.min(.85,(e.clientX-a)/(b-a||1)));
+      if(tool==='keeper') keeper = Math.max(.02,Math.min(.4,v));
+      if(tool==='start') startLine = Math.max(.5,Math.min(.95,v));
+      send({k:'pitch',goal,keeper,startLine}); say('Placed'); } };
   root.addEventListener('pointerdown',tap);
 
   let three = null, gone = false, fps = 60;
@@ -196,6 +211,9 @@ window.MRGames = ({root,W,H,video,setMenu,appMenu,dir}) => {
       if(court){ g.strokeStyle = '#6ff'; g.lineWidth = 3; g.beginPath();
         [[0,0],[1,0],[1,1],[0,1],[0,0],[0,.5],[1,.5]].forEach(([u,v],i)=>i?g.lineTo(...spot(u,v)):g.moveTo(...spot(u,v))); g.stroke(); }
       if(court && game==='football'){ const a = spot(goal-.15,0), b = spot(goal+.15,0); g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.moveTo(...a); g.lineTo(a[0],a[1]-H*.14); g.lineTo(b[0],b[1]-H*.14); g.lineTo(...b); g.stroke(); }
+      if(court && game==='football'){ for(const [v,c] of [[keeper,'#ff0'],[startLine,'#f66']]){ g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.moveTo(...spot(0,v)); g.lineTo(...spot(1,v)); g.stroke(); }
+        const [x,y] = spot(keeperAt(),keeper); g.font = '44px sans-serif'; g.fillText('🧍',x,y); g.font = 'bold 16px sans-serif'; }
+      tray.style.display = building?'flex':'none';
       for(const m of marks||[]){ g.fillStyle = '#6ff'; g.beginPath(); g.arc(...m,8,0,7); g.fill(); }
       const bats = game==='tennis'||game==='badminton' ? hands.map((p,i)=>racket(g,p,i,now)).filter(Boolean) : [];
       if((game==='tennis'||game==='badminton') && !bats.length) g.fillText('✊ Make a fist to grab the racket',W/2,H-30);
@@ -213,8 +231,11 @@ window.MRGames = ({root,W,H,video,setMenu,appMenu,dir}) => {
           if(struck){ ball.to = 0; ball.du = (Math.random()-.5)*.5; ball.sp *= 1.04;
             if(friend()){ send({k:'ball',u:1-ball.u,du:-ball.du,sp:ball.sp}); ball.wait = true; } }
           else if(ball.v>1.1){ them++; ball = null; send({k:'point'}); say('Missed. Pinch Serve to play'); }
+        } else if(ball.to===0 && game==='football' && !friend() && ball.v<=keeper && !ball.tried){
+          ball.tried = true;
+          if(Math.abs(ball.u-keeperAt())<.09){ ball.to = 1; ball.du = (Math.random()-.5)*.4; say('Keeper saved it!'); }
         } else if(ball.to===0 && ball.v<=.02){
-          if(Math.random()<.8 && !(game==='football' && Math.abs(ball.u-goal)<.15 && Math.random()<.6)){ ball.to = 1; ball.du = (.15+Math.random()*.7-ball.u)*ball.sp; }
+          if(game==='football' ? Math.abs(ball.u-goal)>.15 : Math.random()<.8){ ball.to = 1; ball.du = (.15+Math.random()*.7-ball.u)*ball.sp; }
           else { me++; earn(10); ball = null; say('Bot missed! +10 coins'); }
         }
       }
