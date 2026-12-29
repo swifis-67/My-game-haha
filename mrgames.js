@@ -98,7 +98,8 @@ window.MRGames = ({root,W,H,video,setMenu,appMenu,dir}) => {
   leave.onclick = ()=>{ if(stage==='play') lobby(); else quit(); };
   doneB.onclick = ()=>lobby();
   const open = name => { game = name; owner = true; allowed = false; setMenu([]); lobby(); };
-  const games = () => setMenu([['🔫 Light Wars',()=>open('war')],['🎾 Tennis',()=>open('tennis')],['🏸 Badminton',()=>open('badminton')],['⚽ Football',()=>open('football')],['👻 Horror house',()=>{ const b = pad('👻 Tap with your finger to enter Horror','left'); b.style.cssText += ';display:block;width:auto;height:auto;border-radius:14px;bottom:40%;left:12%'; setMenu([]); b.onclick = e=>{ if(e.isTrusted) location.href = 'horror.html'; }; }],['↩ Apps',appMenu]]);
+  const games = () => setMenu([['🔫 Light Wars',()=>open('war')],['🎾 Tennis',()=>open('tennis')],['🏸 Badminton',()=>open('badminton')],['⚽ Football',()=>open('football')],['🏠 House games',()=>{ setMenu([]); [['👻 Granny','granny'],['🔫 Light Wars','war'],['⚽ Football','football'],['🏸 Badminton','badminton'],['🎾 Tennis','tennis']].forEach(([t,id],i)=>{
+      const b = pad(t,'left'); b.style.cssText += `;display:block;width:60%;height:auto;left:20%;border-radius:14px;bottom:${70-i*13}%`; b.onclick = e=>{ if(e.isTrusted) location.href = 'horror.html?game='+id; }; }); }],['↩ Apps',appMenu]]);
   // racket: close your fist to hold it, then swing
   function racket(g,p,i,now){
     const d = j => Math.hypot(p[j][0]-p[0][0],p[j][1]-p[0][1]), size = d(9);

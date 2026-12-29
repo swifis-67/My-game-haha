@@ -2,20 +2,22 @@
 <style>body{margin:0;background:#07070c;color:#fff;font:15px sans-serif}#ui{position:fixed;inset:0;pointer-events:none;text-align:center}
 #top{padding:36px 8px;text-shadow:0 0 6px #000;font-size:17px}#bar{position:absolute;bottom:14px;left:0;right:0;display:flex;gap:8px;overflow-x:auto;white-space:nowrap;padding:8px;justify-content:safe center;pointer-events:auto;touch-action:pan-x}#bar button{flex:none}
 button{border:1px solid #4cf;border-radius:12px;background:#0a2a44cc;color:#fff;padding:11px;font-size:14px}#dark{position:absolute;inset:0;background:radial-gradient(circle,#0000 25%,#000d 80%);display:none}</style>
-<div id="ui"><div id="dark"></div><div id="top">Granny House MR</div><div id="bar"><button id="go">👻 Start AR</button><button onclick="location.href='/'">⬅ Game</button></div></div>
+<div id="ui"><div id="dark"></div><div id="top">Granny House MR</div><div id="bar"><input id="code" inputmode="numeric" maxlength="6" placeholder="Party code" style="width:110px;border-radius:12px;padding:8px"><button id="go">▶ Start AR</button><button onclick="location.href='/'">⬅ Game</button></div></div>
 <script type="module">
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const $ = i=>document.getElementById(i), say = t=>$('top').textContent = t, V = (x=0,y=0,z=0)=>new T.Vector3(x,y,z);
-const TYPES = {hide:['🛏 Hide',1,.9,1],spot:['📦 Item spot',.3,.3,.3],wall:['🧱 Wall',1,2.2,.12],door:['🚪 Exit door',.9,2,.1],vent:['🌀 Vent',.6,.4,.1],plug:['🔌 Plug',.2,.3,.1],table:['🪑 Table',1,.75,.6],block:['⬛ Block',.5,.5,.5],spawn:['👵 Granny spawn',.4,1.5,.4]};
+const TYPES = {hide:['🛏 Hide',1,.9,1],spot:['📦 Item spot',.3,.3,.3],wall:['🧱 Wall',1,2.2,.12],door:['🚪 Exit door',.9,2,.1],vent:['🌀 Vent',.6,.4,.1],plug:['🔌 Plug',.2,.3,.1],table:['🪑 Table',1,.75,.6],block:['⬛ Block',.5,.5,.5],spawn:['👵 Granny spawn',.4,1.5,.4],crate:['📦 Crate',.5,.5,.5],low:['🚧 Barrier',1,.5,.25],pillar:['🏛 Pillar',.3,1.8,.3],goal:['🥅 Goal',1.2,.9,.3],keeper:['🧤 Keeper line',1.2,.05,.1],start:['🚩 Start point',.3,.02,.3]};
+const PICK = {war:['wall','crate','low','pillar','block','table','spawn'],football:['goal','keeper','start','wall','low','block'],badminton:['start','wall','low','pillar','block'],tennis:['start','wall','low','pillar','block']}[GAME];
 const LOOT = {key:'🔑 Key',screw:'🪛 Screwdriver',fuse:'⚡ Fuse',battery:'🔋 Battery',note:'📜 Note'};
-let map = {items:[],crumbs:[]}; try{ map = JSON.parse(localStorage.getItem('grannyMap'))||map; }catch{}
-const save = ()=>{ try{ localStorage.setItem('grannyMap',JSON.stringify(map)); }catch{} };
+const GAME = new URLSearchParams(location.search).get('game')||'granny', KEY = GAME==='granny'?'grannyMap':'map_'+GAME;
+let map = {items:[],crumbs:[]}; try{ map = JSON.parse(localStorage.getItem(KEY))||map; map.scan ||= JSON.parse(localStorage.getItem('grannyMap'))?.scan; }catch{}
+const save = ()=>{ try{ localStorage.setItem(KEY,JSON.stringify(map)); }catch{} };
 const renderer = new T.WebGLRenderer({antialias:true,alpha:true}); renderer.xr.enabled = true; renderer.setSize(innerWidth,innerHeight); document.body.prepend(renderer.domElement);
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(), world = new T.Group(), holo = new T.Group(); scene.add(world,new T.HemisphereLight(0xffffff,0x223344,2)); world.add(holo); world.visible = false;
 const ret = new T.Mesh(new T.RingGeometry(.07,.09,32).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x44ccff})); ret.matrixAutoUpdate = false; ret.visible = false; scene.add(ret);
 function box(w,h,d,color=0x2299ff){ const g = new T.BoxGeometry(w,h,d), m = new T.Mesh(g,new T.MeshBasicMaterial({color,transparent:true,opacity:.22,depthWrite:false}));
   m.add(new T.LineSegments(new T.EdgesGeometry(g),new T.LineBasicMaterial({color:0x66ddff}))); return m; }
-function draw(){ holo.clear(); for(const it of map.items){ const [,w,h,d] = TYPES[it.t], m = box(w,h,d,it.t==='door'?0x22ff88:0x2299ff); m.position.set(it.x,it.y+h/2,it.z); m.rotation.y = it.r; holo.add(m); } }
+function draw(real){ holo.clear(); for(const it of map.items){ const [,w,h,d] = TYPES[it.t], m = box(w,h,d,it.t==='door'?0x22ff88:0x2299ff); if(real){ m.material = new T.MeshStandardMaterial({map:texture(it.t),roughness:.85}); m.children[0].visible = false; } m.position.set(it.x,it.y+h/2,it.z); m.rotation.y = it.r; holo.add(m); } }
 // ghost
 const ghost = new T.Group(); world.add(ghost); ghost.visible = false;
 const part = (g,c,y,x=0,z=0)=>{ const m = new T.Mesh(g,new T.MeshStandardMaterial({color:c,transparent:true,opacity:.92})); m.position.set(x,y,z); ghost.add(m); return m; };
@@ -27,23 +29,25 @@ let au; const tone = (f,len,vol=.2,type='sine')=>{ if(!au) return; const o = au.
 const scream = ()=>{ for(const f of [620,660,940]) tone(f,1.2,.25,'sawtooth'); navigator.vibrate?.([300,80,300]); };
 let mode = 'align', first = null, tool = 'hide', hit = null, g = null, last = 0, beat = 0;
 function buttons(list){ $('bar').textContent = ''; for(const [t,f] of list){ const b = document.createElement('button'); b.textContent = t; b.onclick = f; $('bar').appendChild(b); } }
-function build(){ mode = 'build'; g = null; ghost.visible = false; $('dark').style.display = 'none'; draw(); holo.visible = true;
+function build(){ mode = 'build'; g = null; drones.forEach(d=>world.remove(d.m)); drones = []; ball = null; ballMesh.visible = false; paused = false; ghost.visible = false; $('dark').style.display = 'none'; draw(); holo.visible = true;
   say('Aim the ring, tap to place. Walk every room so she learns the path.');
-  buttons([...Object.entries(TYPES).map(([k,v])=>[v[0],()=>{ tool = k; say('Placing '+v[0]); }]),['↩ Undo',()=>{ map.items.pop(); save(); draw(); }],['🗑 Clear',()=>{ map = {items:[],crumbs:[]}; marks.clear(); save(); draw(); }],['📡 Scan house',scan],['▶ PLAY',play]]); }
+  buttons([...Object.entries(TYPES).filter(([k])=>PICK?PICK.includes(k):!['goal','keeper','start','crate','low','pillar'].includes(k)).map(([k,v])=>[v[0],()=>{ tool = k; say('Placing '+v[0]); }]),['↩ Undo',()=>{ map.items.pop(); save(); draw(); }],['🗑 Clear',()=>{ map = {items:[],crumbs:[]}; marks.clear(); save(); draw(); }],['📡 Scan house',scan],['▶ PLAY',()=>{ host = true; start(); }]]); }
 function scan(){ mode = 'scan'; holo.visible = true; say('Walk slowly. Point at floor, walls and furniture. Blue = wall, purple = furniture.'); buttons([['✔ Done scanning',()=>{ save(); build(); }],['🗑 Rescan',()=>{ map.scan = {}; marks.clear(); }]]); }
 // scanned surfaces, kept as 25 cm cells
 const marks = new T.Group(); world.add(marks); const dot = new T.BoxGeometry(.18,.18,.18);
 const cell = (x,z)=>Math.round(x*4)+','+Math.round(z*4);
 function mark(k){ const [x,y,z,t] = map.scan[k]; const m = new T.Mesh(dot,new T.MeshBasicMaterial({color:t==='w'?0x33ccff:0xbb55ff,wireframe:true})); m.position.set(x,y,z); marks.add(m); }
 const solid = (x,z)=>!!map.scan?.[cell(x,z)];
+const seenTwice = {};
 function learn(m){ const e = m.elements, l = world.worldToLocal(V(e[12],e[13],e[14])), height = e[13], up = e[5];
-  const t = Math.abs(up)<.4 && height>.2 ? 'w' : up>.8 && height>.25 && height<1.1 ? 'f' : null; if(!t) return;
+  const t = Math.abs(up)<.35 && height>.15 ? 'w' : up>.85 && height>.2 && height<1.2 ? 'f' : null; if(!t) return;
+  const seenKey = cell(l.x,l.z)+t; if((seenTwice[seenKey] = (seenTwice[seenKey]||0)+1)<3) return;
   map.scan ||= {}; const k = cell(l.x,l.z); if(!map.scan[k]){ map.scan[k] = [+l.x.toFixed(2),+l.y.toFixed(2),+l.z.toFixed(2),t]; mark(k); } }
 function play(){
   const count = t=>map.items.filter(i=>i.t===t).length;
   if(count('spot')<5||!count('hide')||!count('door')||!count('plug')||!count('vent')||map.crumbs.length<6) return say('Need 5 item spots, a hide spot, door, plug, vent, and walk around more.');
   const spots = map.items.filter(i=>i.t==='spot').sort(()=>Math.random()-.5);
-  mode = 'play'; holo.visible = false; $('dark').style.display = 'block'; buttons([['⬅ Edit map',build]]);
+  mode = 'play'; $('dark').style.display = 'block'; buttons([['⬅ Edit map',build]]);
   g = {lives:5,have:new Set(),power:false,loot:Object.keys(LOOT).map((k,i)=>({k,at:spots[i]})),grace:12,seen:-9,t:0,goal:null,found:false};
   g.loot.forEach(l=>{ l.m = box(.14,.14,.14,0xffdd33); l.m.position.set(l.at.x,l.at.y+.2,l.at.z); world.add(l.m); l.m.visible = false; });
   const sp = map.items.find(i=>i.t==='spawn'); g.spawn = sp?[sp.x,sp.y,sp.z]:farthest(player()); ghost.position.set(g.spawn[0],g.spawn[1],g.spawn[2]);
@@ -59,7 +63,7 @@ function route(from,to){                              // walk along the path you
   const near = p=>map.crumbs.reduce((m,c,i)=>flat(c,p)<flat(map.crumbs[m],p)?i:m,0), s = near(from), e = near(to), prev = new Map([[e,e]]), q = [e];
   while(q.length){ const i = q.shift(); if(i===s) break; map.crumbs.forEach((c,j)=>{ if(!prev.has(j) && flat(c,map.crumbs[i])<1.3){ prev.set(j,i); q.push(j); } }); }
   return prev.has(s) ? map.crumbs[prev.get(s)] : map.crumbs[s]; }
-function end(text){ say(text); mode = 'end'; ghost.visible = false; g.loot.forEach(l=>world.remove(l.m)); $('dark').style.display = 'none'; buttons([['🔁 Again',play],['⬅ Edit map',build]]); }
+function end(text){ say(text); mode = 'end'; ghost.visible = false; g.loot.forEach(l=>world.remove(l.m)); $('dark').style.display = 'none'; buttons([['🔁 Again',start],['⬅ Edit map',build]]); }
 function update(dt){
   const v = player(), p = [v.x,0,v.z], gp = [ghost.position.x,0,ghost.position.z], d = flat(p,gp); g.t += dt; g.grace -= dt;
   const hide = map.items.find(i=>i.t==='hide' && flat(p,[i.x,0,i.z])<.65);
@@ -67,7 +71,7 @@ function update(dt){
   if(view && !hide) g.seen = g.t;
   if(hide && !g.inside) g.found = g.t-g.seen<1.2; if(!hide) g.found = false; g.inside = !!hide;
   const chase = g.grace<0 && (g.found || (!hide && g.t-g.seen<3));
-  if(g.grace<0){
+  if(g.grace<0 && host){
     if(!chase && (!g.goal || flat(gp,g.goal)<.25)) g.goal = map.crumbs[Math.random()*map.crumbs.length|0];
     const target = chase ? (sees(gp,p)?p:route(gp,p)) : route(gp,g.goal), dx = target[0]-gp[0], dz = target[2]-gp[2], n = Math.hypot(dx,dz)||1, step = Math.min(n,(chase?.65:.35)*dt);
     if(n<.2 && !chase) g.goal = null;
@@ -84,14 +88,115 @@ function update(dt){
   if(at('vent') && has('screw') && has('battery')) return end('🎉 You escaped through the vent!');
   say(`❤️${g.lives}  ${[...g.have].map(k=>LOOT[k].split(' ')[0]).join('')}${g.power?' 💡':''}\n${g.grace>0?'She wakes in '+Math.ceil(g.grace):hide?(g.found?'SHE SAW YOU!':'🤫 Hidden'):chase?'RUN AWAY!':'Door: fuse at plug + key. Vent: screwdriver + battery.'}`);
 }
+
+// ---------- shared by every game: textures, pause when inside an object, party, ball games, light wars ----------
+const SOLID = ['wall','block','table','door','crate','low','pillar'], cache = {};
+function texture(t){
+  if(cache[t]) return cache[t];
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  const kind = t==='wall'?'brick':['door','table','crate','block','spot','start'].includes(t)?'wood':t==='hide'?'cloth':'metal';
+  x.fillStyle = {brick:'#8e4634',wood:'#8a5a2b',cloth:'#42506e',metal:'#70777f'}[kind]; x.fillRect(0,0,128,128);
+  for(let i=0;i<1600;i++){ x.fillStyle = Math.random()<.5?'#0002':'#fff1'; x.fillRect(Math.random()*128,Math.random()*128,kind==='wood'?14:3,2); }
+  x.strokeStyle = kind==='brick'?'#cfc6b8':'#0007'; x.lineWidth = 3;
+  for(let y=0;y<=128;y+=32){ x.strokeRect(0,y,128,.5); if(kind==='brick') for(let i=(y/32%2)*32;i<=128;i+=64) x.strokeRect(i,y,.5,32); }
+  if(kind!=='brick') x.strokeRect(4,4,120,120);
+  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; return cache[t] = tex;
+}
+const inside = p => map.items.some(it=>{ if(!SOLID.includes(it.t)) return false; const [,w,,d] = TYPES[it.t], x = p.x-it.x, z = p.z-it.z, c = Math.cos(it.r), s = Math.sin(it.r);
+  return Math.abs(x*c-z*s)<w/2-.02 && Math.abs(x*s+z*c)<Math.max(.04,d/2-.02); });
+let net = null, friend = null, host = true, hp = 100, score = [0,0], ball = null, drones = [], vel = 0, lastPos = null, sendAt = 0;
+const send = d => net?.readyState===1 && net.send(JSON.stringify(d));
+const pal = new T.Mesh(new T.CapsuleGeometry(.2,1.1,4,10),new T.MeshStandardMaterial({color:0xff8800})); pal.visible = false; world.add(pal);
+const ballMesh = new T.Mesh(new T.SphereGeometry(1,20,14),new T.MeshStandardMaterial({color:GAME==='tennis'?0xc6ff00:0xffffff})); ballMesh.visible = false; world.add(ballMesh);
+function join(code){
+  if(!/^\d{6}$/.test(code)) return;
+  net = new WebSocket(location.origin.replace(/^http/,'ws'));
+  net.onopen = ()=>send({k:'join',code,arena:true,legs:false});
+  net.onmessage = e=>{ const d = JSON.parse(e.data);
+    if(d.k==='pos'){ friend = {...d,t:performance.now()}; }
+    if(d.k==='map' && d.game===GAME){ map.items = d.items; save(); if(mode!=='align') draw(); }
+    if(d.k==='start' && d.game===GAME && mode==='build'){ host = false; start(); }
+    if(d.k==='ghost' && !host) ghost.position.set(d.x,d.y,d.z);
+    if(d.k==='hit' && mode==='play'){ hp -= 20; navigator.vibrate?.(150); if(hp<=0){ hp = 100; score[1]++; send({k:'down'}); } }
+    if(d.k==='down') score[0]++;
+    if(d.k==='ball') ball = d.ball;
+    if(d.k==='goal') score[1]++;
+    if(d.k==='left') friend = null; };
+}
+function start(){
+  if(host) send({k:'map',game:GAME,items:map.items});
+  if(GAME==='granny'){ play(); if(mode!=='play') return; }
+  else {
+    mode = 'play'; hp = 100; score = [0,0]; drones = []; ball = null;
+    buttons([...(GAME==='war'?[['🔥 SHOOT',shoot]]:[['🎾 New ball',()=>serve()]]),['⬅ Edit map',build]]);
+  }
+  if(host) send({k:'start',game:GAME});
+  draw(true); holo.visible = true;
+}
+function serve(){
+  const s = map.items.find(i=>i.t==='start'), p = player(), f = V(0,0,-1.5).applyQuaternion(cam.quaternion).applyQuaternion(world.quaternion.clone().invert());
+  ball = s?{x:s.x,y:s.y+.2,z:s.z,vx:0,vy:0,vz:0}:{x:p.x+f.x,y:GAME==='football'?.12:p.y,z:p.z+f.z,vx:0,vy:0,vz:0};
+  send({k:'ball',ball});
+}
+const look = () => V(0,0,-1).applyQuaternion(cam.quaternion).applyQuaternion(world.quaternion.clone().invert()).normalize();
+function hitsWall(o,d,len){ for(let k=.2;k<len;k+=.1){ const q = o.clone().addScaledVector(d,k); if(inside(q) && q.y<2.2) return true; } return false; }
+function shoot(){
+  if(paused) return; tone(150,.15,.5,'square'); tone(60,.25,.5); navigator.vibrate?.(40);
+  const o = player(), d = look();
+  const aimed = (c,r) => { const to = c.clone().sub(o), a = to.dot(d); return a>0 && to.addScaledVector(d,-a).length()<r && !hitsWall(o,d,a); };
+  if(friend){ if(aimed(V(friend.x,friend.y-.1,friend.z),.28) || aimed(V(friend.x,friend.y-.55,friend.z),.32)) send({k:'hit'}); return; }
+  const t = drones.find(x=>aimed(x.m.position,.25)); if(t){ world.remove(t.m); drones.splice(drones.indexOf(t),1); score[0]++; }
+}
+let paused = false;
+function arena(dt){
+  const p = player(), now = performance.now();
+  if(GAME==='war'){
+    if(!friend) while(drones.length<3){ const m = new T.Mesh(new T.OctahedronGeometry(.18),new T.MeshStandardMaterial({color:0x444c5c,emissive:0x550011,metalness:.7}));
+      m.position.set(p.x+(Math.random()-.5)*4,p.y+Math.random()*.5,p.z+(Math.random()-.5)*4); world.add(m); drones.push({m,a:Math.random()*7,fire:now+4000}); }
+    for(const x of drones){ x.a += dt; const nx = x.m.position.x+Math.cos(x.a*.7)*dt*.4, nz = x.m.position.z+Math.sin(x.a)*dt*.4;
+      if(!inside(V(nx,0,nz)) && !solid(nx,nz)){ x.m.position.x = nx; x.m.position.z = nz; } x.m.rotation.y += dt*4;
+      const to = p.clone().sub(x.m.position), len = to.length();
+      if(now>x.fire){ x.fire = now+3500; if(len<5 && !hitsWall(x.m.position,to.normalize(),len)){ hp -= 8; tone(300,.2); if(hp<=0){ hp = 100; score[1]++; } } } }
+    say(`❤️${hp}  ${score[0]} - ${score[1]}  ${friend?'⚔ friend':'🤖 drones'}`);
+  } else {
+    if(ball){
+      const foot = GAME==='football', b = ball, near = foot?Math.hypot(b.x-p.x,b.z-p.z)<.4:Math.hypot(b.x-p.x,b.y-p.y,b.z-p.z)<1.1;
+      if(near && vel>(foot?.25:.7) && now>(b.cool||0)){ const d = look(), power = 1.5+Math.min(3,vel*1.5);
+        b.vx = d.x*power; b.vz = d.z*power; b.vy = foot?0:Math.max(1.5,d.y*power+2); b.cool = now+600; tone(220,.1,.4); send({k:'ball',ball:b}); }
+      if(!foot && (b.vx||b.vz)) b.vy -= (GAME==='badminton'?3:5)*dt;
+      const nx = b.x+b.vx*dt, nz = b.z+b.vz*dt;
+      if(inside(V(nx,0,b.z)) ) b.vx *= -.8; else b.x = nx;
+      if(inside(V(b.x,0,nz)) ) b.vz *= -.8; else b.z = nz;
+      b.y += b.vy*dt; const low = foot?.11:.05; if(b.y<low){ b.y = low; b.vy = -b.vy*.6; b.vx *= .9; b.vz *= .9; }
+      if(foot){ b.vx *= 1-dt*.8; b.vz *= 1-dt*.8; }
+      if(map.items.some(i=>i.t==='goal' && Math.hypot(b.x-i.x,b.z-i.z)<.6 && b.y<1.2)){ score[0]++; send({k:'goal'}); tone(700,.6); ball = null; }
+      else if(map.items.some(i=>i.t==='keeper' && Math.hypot(b.x-i.x-Math.sin(now/600)*.5,b.z-i.z)<.25)){ b.vx *= -.7; b.vz *= -.7; }
+    }
+    say(`${score[0]} - ${score[1]}  ${ball?(GAME==='football'?'Walk into the ball to kick':'Swing your phone at it'):'Tap New ball'}`);
+  }
+  ballMesh.visible = !!ball && GAME!=='war'; if(ball){ ballMesh.position.set(ball.x,ball.y,ball.z); ballMesh.scale.setScalar(GAME==='football'?.11:.05); }
+}
+// runs every frame: share position, pause everyone while somebody is inside an object
+function step(dt){
+  const p = player(), now = performance.now(), me = inside(p);
+  if(lastPos) vel = p.distanceTo(lastPos)/Math.max(dt,.001)*.4+vel*.6; lastPos = p.clone();
+  if(now-sendAt>60){ sendAt = now; send({k:'pos',x:p.x,y:p.y,z:p.z,inside:me}); if(host && GAME==='granny' && mode==='play') send({k:'ghost',x:ghost.position.x,y:ghost.position.y,z:ghost.position.z}); }
+  if(friend && now-friend.t>3000) friend = null;
+  pal.visible = !!friend; if(friend) pal.position.set(friend.x,friend.y-.7,friend.z);
+  if(mode!=='play') return;
+  const them = friend?.inside; paused = me || !!them;
+  if(paused){ say(me?'⛔ MOVE FROM THE OBJECT YOU ARE INSIDE':'⛔ Somebody is going through an object. Game paused.'); return; }
+  GAME==='granny' ? update(dt) : arena(dt);
+}
 $('go').onclick = async ()=>{
+  join($('code').value.trim());
   try{
     au = new AudioContext();
     const s = await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local-floor','hit-test'],optionalFeatures:['dom-overlay'],domOverlay:{root:$('ui')}});
     renderer.xr.setReferenceSpaceType('local-floor'); await renderer.xr.setSession(s);
     const viewer = await s.requestReferenceSpace('viewer'), source = await s.requestHitTestSource({space:viewer});
     const extra = [];                                       // more rays so scanning covers a wider area
-    for(const [x,y] of [[.35,0],[-.35,0],[0,.45],[0,-.45]]) try{ extra.push(await s.requestHitTestSource({space:viewer,offsetRay:new XRRay({x:0,y:0,z:0},{x,y,z:-1})})); }catch{}
+    for(const [x,y] of [[.25,0],[-.25,0],[.5,0],[-.5,0],[0,.35],[0,-.35],[.3,-.5],[-.3,-.5],[0,-.7]]) try{ extra.push(await s.requestHitTestSource({space:viewer,offsetRay:new XRRay({x:0,y:0,z:0},{x,y,z:-1})})); }catch{}
     $('bar').addEventListener('beforexrselect',e=>e.preventDefault()); buttons([]); world.visible = false; mode = 'align'; first = null;
     say('Tap a floor mark you can find again (mark 1)');
     s.addEventListener('select',()=>{
@@ -108,7 +213,7 @@ $('go').onclick = async ()=>{
       if(mode==='build'){ const p = player(), c = [p.x,0,p.z]; const floor = 0; c[1] = floor-world.position.y; if(!map.crumbs.some(q=>flat(q,c)<.6)){ map.crumbs.push(c); save(); } }
       if(mode==='scan') for(const src of [source,...extra]){ const h = frame.getHitTestResults(src)[0]; if(h) learn(new T.Matrix4().fromArray(h.getPose(space).transform.matrix)); }
       marks.visible = mode==='scan'||mode==='build';
-      if(mode==='play') update(dt);
+      if(mode==='play'||mode==='build') step(dt);
       renderer.render(scene,cam);
     });
   }catch(e){ say('AR could not start. Use Chrome on an ARCore phone. '+e.message); }

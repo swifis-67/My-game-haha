@@ -34,7 +34,7 @@ new WebSocketServer({server:web,maxPayload:65536}).on('connection',ws=>{
     if(d.k==='ping') return send(ws,{k:'pong',c:d.c,s:now()});
     if(d.k==='join'){
       if(room || !/^\d{6}$/.test(d.code)) return;
-      const key = (d.legs===true?'L':'')+d.code, list = rooms.get(key) || [];
+      const key = (d.arena===true?'A':d.legs===true?'L':'')+d.code, list = rooms.get(key) || [];
       if(list.length>1) return send(ws,{k:'full'});
       list.push(ws); rooms.set(key,list); room = key;
       if(list.length===2) for(const x of list) send(x,{k:'ready'});
