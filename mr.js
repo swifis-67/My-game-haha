@@ -6,8 +6,7 @@ window.startMR = async (shot, onExit) => {
 #mr .win{position:absolute;z-index:10;width:min(62vw,420px);background:rgba(20,24,40,.9);border-radius:16px;overflow:hidden;box-shadow:0 10px 40px #0008}
 #mr .bar{padding:10px;cursor:move;display:flex;justify-content:space-between}#mr iframe{width:100%;aspect-ratio:16/9;border:0;display:block}
 #mr .dock{position:absolute;z-index:20;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
-#mr button,#mr input{border:0;border-radius:12px;padding:10px 12px;font-size:15px}#mr button{background:#2b3358ee;color:#fff;white-space:nowrap}#mr .win{animation:bob 4s ease-in-out infinite;border:1px solid #6ff8;box-shadow:0 0 30px #4ef6}
-@keyframes bob{50%{transform:perspective(900px) translateY(-10px) rotateY(5deg)}}
+#mr button,#mr input{border:0;border-radius:12px;padding:10px 12px;font-size:15px}#mr button{background:#2b3358ee;color:#fff;white-space:nowrap}#mr .win{border:1px solid #6ff8;box-shadow:0 0 14px #4ef6;contain:layout paint}#mr .win:not([data-fixed]){will-change:transform}
 #mr .holo{position:absolute;inset:0;z-index:30;pointer-events:none;display:none}
 #mr .holo button{position:absolute;width:72px;height:72px;border-radius:50%;transform:translate(-50%,-50%);pointer-events:auto;background:#0ff2;border:2px solid #6ff;box-shadow:0 0 22px #3ff,inset 0 0 18px #3ff8;font-size:12px;white-space:normal}
 #mr .res{max-height:38vh;overflow:auto}#mr .res div{display:flex;gap:8px;padding:6px;cursor:pointer}#mr .res img{width:96px;height:54px;border-radius:6px}
@@ -16,10 +15,10 @@ window.startMR = async (shot, onExit) => {
 <video playsinline muted></video><canvas></canvas><div class="holo"></div><button class="x">✖ Exit MR</button>`;
   const video = root.querySelector('video'), cv = root.querySelector('canvas'), g = cv.getContext('2d'), holo = root.querySelector('.holo');
   const W = cv.width = innerWidth, H = cv.height = innerHeight;
-  let dir = null, home = null, leaving = 0, menuUntil = 0;
+  let dir = null, raw = null, leaving = 0, menuUntil = 0, before = performance.now(), cost = 0;
   const turned = e=>{ if(e.alpha===null) return; const r = Math.PI/180, a = e.alpha*r, b = e.beta*r, c = e.gamma*r;
     const x = -(Math.cos(a)*Math.sin(c)+Math.sin(a)*Math.sin(b)*Math.cos(c)), y = -(Math.sin(a)*Math.sin(c)-Math.cos(a)*Math.sin(b)*Math.cos(c));
-    dir = [Math.atan2(x,y), Math.asin(Math.max(-1,Math.min(1,-Math.cos(b)*Math.cos(c))))]; };
+    raw = [Math.atan2(x,y), Math.asin(Math.max(-1,Math.min(1,-Math.cos(b)*Math.cos(c))))]; };
   window.DeviceOrientationEvent?.requestPermission?.().catch(()=>{});
   addEventListener('deviceorientation',turned);
   let alive = true, stream, model, z = 10, msg = 'Starting hand tracking...';
@@ -46,14 +45,15 @@ window.startMR = async (shot, onExit) => {
 
   // floating windows
   function win(title,html){
-    const w = document.createElement('div'); w.className = 'win'; w.style.left = 20+Math.random()*30+'px'; w.style.top = 20+Math.random()*30+'px';
+    const w = document.createElement('div'); w.className = 'win'; w.style.left = w.style.top = '0px'; w.tx = w.cx = 20+Math.random()*30; w.ty = w.cy = 50+Math.random()*30;
     w.innerHTML = `<div class="bar"><b>${title}</b><button>✕</button></div>${html}`; root.appendChild(w); w.at = dir && [...dir]; w.style.zIndex = z = Math.min(45,z+1);
     w.querySelector('.bar button').onclick = ()=>w.remove();
     const bar = w.querySelector('.bar');
-    bar.onpointerdown = e=>{ if(e.target.tagName==='BUTTON') return; const dx = e.clientX-w.offsetLeft, dy = e.clientY-w.offsetTop; bar.setPointerCapture(e.pointerId);
-      bar.onpointermove = m=>{ w.style.left = m.clientX-dx+'px'; w.style.top = m.clientY-dy+'px'; }; bar.onpointerup = ()=>bar.onpointermove = null; };
+    bar.onpointerdown = e=>{ if(e.target.tagName==='BUTTON') return; const dx = e.clientX-w.tx, dy = e.clientY-w.ty; bar.setPointerCapture(e.pointerId); w.style.zIndex = z = Math.min(45,z+1);
+      bar.onpointermove = m=>move(w,m.clientX-dx,m.clientY-dy); bar.onpointerup = bar.onpointercancel = ()=>bar.onpointermove = null; };
     return w;
   }
+  const move = (w,x,y) => { w.tx = Math.max(60-w.offsetWidth,Math.min(W-60,x)); w.ty = Math.max(0,Math.min(H-60,y)); };
   function youtube(){
     const w = win('▶ YouTube','<form style="display:flex;gap:6px;padding:8px"><input type="search" placeholder="Search YouTube" style="flex:1;min-width:0"><button>🔍</button><button type="button" class="pp">⏯</button></form><div class="p"></div><div class="res"></div>');
     const res = w.querySelector('.res'), box = w.querySelector('.p'), text = t => new DOMParser().parseFromString(t,'text/html').documentElement.textContent;
@@ -102,18 +102,31 @@ window.startMR = async (shot, onExit) => {
   })();
 
   let hands = [], last = 0; const pinched = [], grab = [];
+  // match each new reading to the hand already on screen, so hands do not swap or jump
+  function follow(old,found){
+    const rest = [...old], out = [];
+    for(const f of found){ let n = -1, best = .25; rest.forEach((h,i)=>{ if(!h) return; const d = Math.hypot(h.to[0].x-f[0].x,h.to[0].y-f[0].y); if(d<best){ best = d; n = i; } });
+      const h = n<0 ? f.map(q=>({x:q.x,y:q.y})) : rest[n]; if(n>=0){ rest[n] = null; h.slot = old.indexOf(h); } h.to = f; out.push(h); }
+    return out.sort((a,b)=>(a.slot??9)-(b.slot??9));
+  }
   const bones = [[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17]];
   (function loop(now){
     if(!alive) return; requestAnimationFrame(loop);
     if(leaving){ const e = (performance.now()-leaving)/1000; video.style.opacity = Math.max(0,1-e); breakFrame(2.2-e*1.2); if(e>2) done(); return; }
     const s = (performance.now()-t0)/1000;
     if(s<3.2){ breakFrame(s); video.style.opacity = s>1.1?1:0; return; }
+    const dt = Math.min(.05,(performance.now()-before)/1000); before = performance.now();
+    const ease = rate => 1-Math.exp(-dt*rate), turn = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
+    if(raw){ if(!dir) dir = [...raw]; else { dir = [dir[0]+turn(dir[0],raw[0])*ease(14), dir[1]+(raw[1]-dir[1])*ease(14)]; } }
     video.style.opacity = 1; g.clearRect(0,0,W,H);
     g.fillStyle = '#fff'; g.font = '16px sans-serif'; g.textAlign = 'center'; g.fillText(msg || (now>menuUntil?'Show your open palm for apps':''),W/2,24);
-    for(const w of root.querySelectorAll('.win')){ if(!dir) break; w.at ||= [...dir]; home = w.at;
-      const dx = Math.atan2(Math.sin(dir[0]-home[0]),Math.cos(dir[0]-home[0])); w.style.translate = `${-dx*W/1.15}px ${(dir[1]-home[1])*H/.75}px`; }
+    for(const w of root.querySelectorAll('.win:not([data-fixed])')){
+      w.cx += (w.tx-w.cx)*ease(22); w.cy += (w.ty-w.cy)*ease(22); let x = w.cx, y = w.cy;
+      if(dir){ w.at ||= [...dir]; x -= turn(w.at[0],dir[0])*W/1.15; y += (dir[1]-w.at[1])*H/.75; }
+      w.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`; }
     if(now>menuUntil || window.mrPlaying) holo.style.display = 'none';
-    if(model && video.videoWidth && now-last>(window.mrHandGap||50)){ last = now; hands = model.detectForVideo(video,performance.now()).landmarks; }
+    if(model && video.videoWidth && now-last>Math.max(window.mrHandGap||45,cost*1.6)){ last = now; const t = performance.now(); const found = model.detectForVideo(video,t).landmarks; cost = cost*.8+(performance.now()-t)*.2; hands = follow(hands,found); }
+    for(const h of hands) h.forEach((q,j)=>{ const to = h.to[j]; q.x += (to.x-q.x)*ease(26); q.y += (to.y-q.y)*ease(26); });
     const sc = Math.max(W/video.videoWidth,H/video.videoHeight), ox = (W-video.videoWidth*sc)/2, oy = (H-video.videoHeight*sc)/2;
     const seen = [];
     for(let i=0;i<2;i++){
@@ -134,9 +147,9 @@ window.startMR = async (shot, onExit) => {
       if(down && !pinched[i]){                                  // new pinch: press a button or grab a window
         const el = document.elementFromPoint(x,y), button = el?.closest('#mr button'), w = el?.closest('.bar')?.parentElement;
         const row = el?.closest('#mr .res div');
-        if(button) button.form && !button.type.includes('button') ? button.form.requestSubmit() : button.click(); else if(row) row.click(); else if(w) grab[i] = {w,dx:x-w.offsetLeft,dy:y-w.offsetTop};
+        if(button) button.form && !button.type.includes('button') ? button.form.requestSubmit() : button.click(); else if(row) row.click(); else if(w && w.tx!==undefined) grab[i] = {w,dx:x-w.tx,dy:y-w.ty};
       }
-      if(down && grab[i]){ grab[i].w.style.left = x-grab[i].dx+'px'; grab[i].w.style.top = y-grab[i].dy+'px'; } else grab[i] = null;
+      if(down && grab[i]) move(grab[i].w,x-grab[i].dx,y-grab[i].dy); else grab[i] = null;
       pinched[i] = down;
     }
     mg.frame(g,seen,q=>[ox+q.x*video.videoWidth*sc, oy+q.y*video.videoHeight*sc],now);

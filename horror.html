@@ -5,7 +5,7 @@ button{border:1px solid #4cf;border-radius:12px;background:#0a2a44cc;color:#fff;
 <div id="ui"><div id="dark"></div><div id="top">Granny House MR</div><div id="bar"><button id="make">🔢 Make code</button><input id="code" inputmode="numeric" maxlength="6" placeholder="Party code" style="width:110px;border-radius:12px;padding:8px"><button id="go">▶ Start AR</button><button onclick="location.href='/'">⬅ Game</button></div></div>
 <script type="module">
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-const $ = i=>document.getElementById(i), say = t=>$('top').textContent = t, V = (x=0,y=0,z=0)=>new T.Vector3(x,y,z);
+const $ = i=>document.getElementById(i), say = t=>{ const e = $('top'); if(e.textContent!==t) e.textContent = t; }, V = (x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const GAME = new URLSearchParams(location.search).get('game')||'granny', KEY = GAME==='granny'?'grannyMap':'map_'+GAME;
 const TYPES = {hide:['🛏 Bed / hide',1.8,.55,.9],spot:['📦 Item spot',.3,.3,.3],wall:['🧱 Wall',1,2.2,.12],rwall:['📐 Real wall',1,2.5,.1],furn:['🛋 Furniture',1,.75,.6],door:['🚪 Exit door',.9,2,.1],vent:['🌀 Vent',.6,.4,.1],plug:['🔌 Plug',.2,.3,.1],table:['🪑 Table',1,.75,.6],block:['⬛ Block',.5,.5,.5],spawn:['👵 Granny spawn',.4,1.5,.4],crate:['📦 Crate',.5,.5,.5],low:['🚧 Barrier',1,.5,.25],pillar:['🏛 Pillar',.3,1.8,.3],goal:['🥅 Goal',1.2,.9,.3],keeper:['🧤 Keeper line',1.2,.05,.1],start:['🚩 Start point',.3,.02,.3]};
 const PICK = {war:['rwall','furn','wall','crate','low','pillar','block','table','spawn'],football:['rwall','furn','goal','keeper','start','wall','low','block'],badminton:['rwall','furn','start','wall','low','pillar','block'],tennis:['rwall','furn','start','wall','low','pillar','block']}[GAME];
@@ -17,6 +17,7 @@ const dims = it => { const [,w,h,d] = TYPES[it.t]; return [it.w||w,it.h||h,it.d|
 function tidy(){ map.items ||= []; map.crumbs ||= []; map.items.forEach(i=>{ if(i.y<0 || (FLOOR.includes(i.t) && i.y<.5)) i.y = 0; }); map.crumbs.forEach(c=>c[1] = 0); }
 const read = k => { try{ return JSON.parse(localStorage.getItem(k)); }catch{ return null; } };
 map = read(KEY) || read(KEY+'_saved') || map; map.scan ||= read('grannyMap')?.scan; tidy();
+let saveTimer = 0; const saveSoon = ()=>{ saveTimer ||= setTimeout(()=>{ saveTimer = 0; save(); },2500); };
 const save = ()=>{ try{ localStorage.setItem(KEY,JSON.stringify(map)); return true; }catch{ return false; } };
 const renderer = new T.WebGLRenderer({antialias:true,alpha:true}); renderer.xr.enabled = true; renderer.setSize(innerWidth,innerHeight); document.body.prepend(renderer.domElement);
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(), world = new T.Group(), holo = new T.Group(); scene.add(world,new T.HemisphereLight(0xffffff,0x223344,2)); world.add(holo); world.visible = false;
@@ -27,8 +28,9 @@ const std = (color,o={}) => new T.MeshStandardMaterial({color,roughness:.8,...o}
 const put = (parent,geo,mat,x=0,y=0,z=0) => { const m = new T.Mesh(geo,mat); m.position.set(x,y,z); parent.add(m); return m; };
 const hider = new T.MeshBasicMaterial({colorWrite:false});   // invisible, but hides whatever is behind it
 const meshes = new Map(); let keeperFig = null;
+function free(group){ group.traverse(o=>{ if(o.isSprite) return; o.geometry?.dispose(); if(o.material && o.material!==hider){ if(o.material.userData.own) o.material.map.dispose(); o.material.dispose(); } }); }
 function draw(real){
-  holo.clear(); meshes.clear(); keeperFig = null;
+  free(holo); holo.clear(); meshes.clear(); keeperFig = null;
   for(const it of map.items){
     const [w,h,d] = dims(it), node = new T.Group(), at = new T.Group(); node.add(at); at.position.y = h/2;
     const found = it.t==='rwall' || it.t==='furn' || it.real;          // a real thing in the house
@@ -82,10 +84,10 @@ function hologram(at,it,w,h,d){
 }
 function pitch(){
   const n = map.items.length||1, cx = map.items.reduce((a,i)=>a+i.x,0)/n, cz = map.items.reduce((a,i)=>a+i.z,0)/n, t = gridTex().clone();
-  t.needsUpdate = true; t.repeat.set(3,3); put(holo,new T.PlaneGeometry(6,6),holoMat(.25,t),cx,.01,cz).rotation.x = -Math.PI/2;
+  t.needsUpdate = true; t.repeat.set(3,3); const m = holoMat(.25,t); m.userData.own = true; put(holo,new T.PlaneGeometry(6,6),m,cx,.01,cz).rotation.x = -Math.PI/2;
 }
 // ----- live depth: real walls and furniture hide the virtual things behind them -----
-const DW = 64, DH = 128, depthData = new Float32Array(DW*DH), depthTex = new T.DataTexture(depthData,DW,DH,T.RedFormat,T.FloatType);
+const DW = 48, DH = 96, depthData = new Float32Array(DW*DH), depthTex = new T.DataTexture(depthData,DW,DH,T.RedFormat,T.FloatType);
 const OCC = {uDepth:{value:depthTex},uView:{value:new T.Vector4(0,0,1,1)},uOn:{value:0}};
 const patch = sh => { Object.assign(sh.uniforms,OCC);
   sh.fragmentShader = 'uniform sampler2D uDepth; uniform vec4 uView; uniform float uOn;\n' + sh.fragmentShader.replace('void main() {',
@@ -356,7 +358,7 @@ function texture(t){
 }
 const inside = (p,list=SOLID) => map.items.some(it=>{ if(!list.includes(it.t)) return false; const [w,,d] = dims(it), x = p.x-it.x, z = p.z-it.z, c = Math.cos(it.r), s = Math.sin(it.r);
   return Math.abs(x*c-z*s)<w/2-.02 && Math.abs(x*s+z*c)<Math.max(.04,d/2-.02); });
-let net = null, friend = null, host = true, hp = 100, score = [0,0], ball = null, drones = [], vel = 0, lastPos = null, sendAt = 0;
+let netGhost = null, net = null, friend = null, host = true, hp = 100, score = [0,0], ball = null, drones = [], vel = 0, lastPos = null, sendAt = 0;
 const send = d => net?.readyState===1 && net.send(JSON.stringify(d));
 const pal = new T.Mesh(new T.CapsuleGeometry(.2,1.1,4,10),new T.MeshStandardMaterial({color:0xff8800})); pal.visible = false; world.add(pal); const palPlain = pal.material;
 const ballMesh = new T.Mesh(new T.SphereGeometry(1,20,14),new T.MeshStandardMaterial({color:GAME==='tennis'?0xc6ff00:0xffffff})); ballMesh.visible = false; world.add(ballMesh);
@@ -368,7 +370,7 @@ function join(code){
     if(d.k==='pos'){ friend = {...d,t:performance.now()}; }
     if(d.k==='map' && d.game===GAME){ map.items = d.items; tidy(); anchors.clear(); save(); if(mode!=='align') draw(mode==='play'); }
     if(d.k==='start' && d.game===GAME && mode==='build'){ host = false; start(); }
-    if(d.k==='ghost' && !host) ghost.position.set(d.x,d.y,d.z);
+    if(d.k==='ghost' && !host) netGhost = d;
     if(d.k==='hit' && mode==='play'){ hp -= 20; navigator.vibrate?.(150); if(hp<=0){ hp = 100; score[1]++; send({k:'down'}); } }
     if(d.k==='down') score[0]++;
     if(d.k==='ball') ball = d.ball;
@@ -436,7 +438,9 @@ function step(dt){
   if(lastPos) vel = p.distanceTo(lastPos)/Math.max(dt,.001)*.4+vel*.6; lastPos = p.clone();
   if(now-sendAt>60){ sendAt = now; send({k:'pos',x:p.x,y:p.y,z:p.z,inside:me}); if(host && GAME==='granny' && mode==='play') send({k:'ghost',x:ghost.position.x,y:ghost.position.y,z:ghost.position.z}); }
   if(friend && now-friend.t>3000) friend = null;
-  pal.visible = !!friend; if(friend) pal.position.set(friend.x,friend.y-.7,friend.z);
+  const k = 1-Math.exp(-dt*14), glide = (o,x,y,z)=>{ const q = o.position; if(Math.hypot(x-q.x,z-q.z)>1.5) q.set(x,y,z); else q.set(q.x+(x-q.x)*k,q.y+(y-q.y)*k,q.z+(z-q.z)*k); };
+  if(friend){ if(!pal.visible) pal.position.set(friend.x,friend.y-.7,friend.z); else glide(pal,friend.x,friend.y-.7,friend.z); } pal.visible = !!friend;
+  if(!host && netGhost) glide(ghost,netGhost.x,netGhost.y,netGhost.z);
   if(mode!=='play') return;
   const them = friend?.inside; paused = me || !!them;
   if(paused){ say(me?'⛔ MOVE FROM THE OBJECT YOU ARE INSIDE':'⛔ Somebody is going through an object. Game paused.'); return; }
@@ -482,12 +486,12 @@ $('go').onclick = async ()=>{
       if(hp3){ ret.matrix.fromArray(hp3.transform.matrix); if(mode==='build' && FLOOR.includes(tool)) ret.matrix.elements[13] = world.position.y; }   // ring shows where it will really go
       const view = pose?.views[0]; let info = null; if(view && frame.getDepthInformation) try{ info = frame.getDepthInformation(view); }catch{}
       depthOk ||= !!info; OCC.uOn.value = info && mode!=='align' && mode!=='scan' ? 1 : 0;
-      if(info){ if(++ticks%3===0) readDepth(info); const vp = renderer.xr.getCamera().cameras[0]?.viewport; if(vp) OCC.uView.value.copy(vp); }
+      if(info){ if(++ticks%4===0) readDepth(info); const vp = renderer.xr.getCamera().cameras[0]?.viewport; if(vp) OCC.uView.value.copy(vp); }
       if(mode!=='align' && mode!=='scan') follow(frame,space);
-      if(mode==='build'||(mode==='play'&&host)){ const p = player(), c = [p.x,0,p.z]; if(!map.crumbs.some(q=>flat(q,c)<.6)){ map.crumbs.push(c); save(); } }
+      if(mode==='build'||(mode==='play'&&host)){ const p = player(), c = [p.x,0,p.z]; if(!map.crumbs.some(q=>flat(q,c)<.6)){ map.crumbs.push(c); saveSoon(); } }
       if(mode==='scan' && now-scanAt>200){ scanAt = now; if(info) depthScan(info,view);
         for(const src of [source,...extra]){ const h = frame.getHitTestResults(src)[0]?.getPose(space); if(h) learn(new T.Matrix4().fromArray(h.transform.matrix)); } }
-      if(mode==='scan' && now-detectAt>1500){ detectAt = now; anchors.clear(); detect(); draw(); say('Found '+found()+'. Keep looking around.'); }
+      if(mode==='scan' && now-detectAt>1500){ detectAt = now; const was = map.items, sig = l=>l.map(i=>i.t+[i.x,i.z,i.w||0].map(v=>Math.round(v*5))).sort().join(); detect(); if(sig(was)===sig(map.items)) map.items = was; else { anchors.clear(); draw(); } say('Found '+found()+'. Keep looking around.'); }
       marks.visible = mode==='scan'||mode==='build';
       if(mode==='play'||mode==='build') step(dt);
       occlude();

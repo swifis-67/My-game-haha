@@ -1080,7 +1080,7 @@ async function setVR(on){
 $('vr').onclick = ()=>setVR(!vr);
 function goBack(){ if(place==='mode' && sub==='hotel') return say('You are in the hotel. Use 📱 for games.'); teleport(); if(place==='mode') enterModeRoom(roomOf(sub)); else if(place==='game') enterRoom(game); else enterHub(); }
 function drawViews(){
-  const sharp = Math.min(devicePixelRatio, mocap.on || mode?.sport || mode?.split ? 0.85 : 1.2);
+  const sharp = +(Math.min(devicePixelRatio, mocap.on || mode?.sport || mode?.split ? 0.85 : 1.2)*quality).toFixed(2);
   if(renderer.getPixelRatio()!==sharp){ renderer.setPixelRatio(sharp); resize(); }
   if(place==='mode' && mode?.split) return duoViews();
   const w = viewWidth(), h = innerHeight, world = worldNow();
@@ -6309,6 +6309,13 @@ function tvFrame(now){
   if(mocap.on && view.width){ const vw = 128, vh = vw*view.height/view.width; tvG.drawImage(view,8,H-8-vh,vw,vh); }
 }
 let last = performance.now(), shownInfo = '';
+// picture sharpness follows the phone: a little lower when frames drop, back up when they are fine
+let quality = 1, frames = 0, since = performance.now();
+function autoQuality(now){
+  frames++; const gap = now-since; if(gap<2500) return;
+  const fps = frames*1000/gap; frames = 0; since = now; if(gap>4000) return;      // the page was paused
+  if(fps<40) quality = Math.max(0.65,quality-0.1); else if(fps>56) quality = Math.min(1,quality+0.05);
+}
 $('mrBtn').onclick = ()=>{
   if(window.mrOn) return;
   if(vr) return say('Turn VR mode off to use MR.');
@@ -6321,6 +6328,7 @@ $('mrBtn').onclick = ()=>{
 };
 renderer.setAnimationLoop(now=>{
   if(window.mrOn) return;
+  autoQuality(now);
   const dt = clamp((now-last)/1000,0,0.05); last = now;
   if(!place) return tvFrame(now);
   if(mocap.on){ trackBody(); } else { track(); } feedHands(now); dropLostHands(); handGestures(now);

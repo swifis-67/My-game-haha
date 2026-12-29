@@ -31,9 +31,12 @@ window.MR3D = async (root,W,H) => {
   const live = new Map(), used = new Set();
   return {
     // place an object (made once per key) at a screen position
-    put(key,kind,x,y){ let o = live.get(key); if(!o){ o = things[kind](); o.kind = kind; live.set(key,o); scene.add(o); }
+    put(key,kind,x,y){ let o = live.get(key); if(!o){ o = things[kind](); o.kind = kind; o.seen = performance.now(); live.set(key,o); scene.add(o); }
       o.position.set(x,H-y,0); used.add(key); return o; },
-    render(){ for(const [k,o] of live) o.visible = used.has(k); used.clear(); r.render(scene,cam); },
+    render(){ const now = performance.now();
+      for(const [k,o] of live){ o.visible = used.has(k); if(o.visible) o.seen = now;
+        else if(now-o.seen>2000){ scene.remove(o); o.traverse(c=>{ if(c.isLineSegments) c.geometry.dispose(); }); live.delete(k); } }   // old objects no longer pile up
+      used.clear(); r.render(scene,cam); },
     stop(){ r.dispose(); r.forceContextLoss(); r.domElement.remove(); }
   };
 };

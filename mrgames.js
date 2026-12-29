@@ -4,7 +4,7 @@ window.MRGames = ({root,W,H,video,setMenu,appMenu,dir}) => {
   const load = (k,d) => { try{ return JSON.parse(localStorage.getItem(k)) ?? d; }catch{ return d; } };
   const keep = (k,v) => { try{ localStorage.setItem(k,JSON.stringify(v)); }catch{} };
   let coins = load('mrCoins',0), own = load('mrGuns',['Pistol']), gun = load('mrGun','Pistol');
-  let game = null, note = '', until = 0, court = null, marks = null, ball = null, me = 0, them = 0, hp = 100, foe = 100, last = 0, flash = null, bodies = [], pose = null, poseBusy = false, poseAt = 0, friendAt = -1e9, drone = null;
+  let game = null, note = '', until = 0, court = null, marks = null, ball = null, me = 0, them = 0, hp = 100, foe = 100, last = 0, flash = null, bodies = [], pose = null, poseBusy = false, poseAt = 0, poseCost = 0, friendAt = -1e9, drone = null;
   const say = (t,s=2500) => { note = t; until = performance.now()+s; };
   const send = d => window.mrSend?.({t:'mr',...d});
   const friend = () => performance.now()-friendAt<5000;
@@ -60,7 +60,7 @@ window.MRGames = ({root,W,H,video,setMenu,appMenu,dir}) => {
   const rect = b => { const [x,y] = toScreen2(b[0],b[1]), [sw,sh] = SIZE[b[2]]||SIZE.crate, w = W*sw*zoom, h = H*sh*zoom; return [x-w/2,y-h/2,w,h]; };
   const covered = (x,y) => blocks.some(b=>{ const r = rect(b); return x>r[0]&&x<r[0]+r[2]&&y>r[1]&&y<r[1]+r[3]; });
   // lobby: pick mode and gun, build the map, then start
-  const panel = document.createElement('div'); panel.className = 'win';
+  const panel = document.createElement('div'); panel.className = 'win'; panel.dataset.fixed = 1;       // the game menu stays in the middle
   panel.style.cssText = 'left:50%;top:50%;transform:translate(-50%,-50%);animation:none;display:none;padding:10px;text-align:center;max-height:80vh;overflow:auto'; root.appendChild(panel);
   const leave = pad('⬅ Leave','left'); leave.style.cssText += ';bottom:auto;top:56px;width:auto;height:auto;border-radius:12px';
   const doneB = pad('✔ Done','right');
@@ -191,8 +191,9 @@ window.MRGames = ({root,W,H,video,setMenu,appMenu,dir}) => {
       scopeB.style.display = shootB.style.display = game==='war'&&stage==='play'?'block':'none';
       if((game!=='war'||stage!=='play') && zoom>1) scope(false);
       if(stage!=='play') stopFire();
-      if(pose && stage==='play' && ((game==='war'&&mode==='pvp')||game==='football') && now-poseAt>100 && video.videoWidth){ poseAt = now;
+      if(pose && stage==='play' && ((game==='war'&&mode==='pvp')||game==='football') && now-poseAt>Math.max(100,poseCost*3) && video.videoWidth){ poseAt = now; const t0 = performance.now();
         const r = pose.detectForVideo(video,performance.now()).landmarks;
+        poseCost = poseCost*.7+(performance.now()-t0)*.3;
         bodies = r.filter(l=>l[11].visibility>.6 && l[12].visibility>.6).map(l=>l.map(q=>[...toScreen(q),q.visibility])); }
       const playing = stage==='play';
       leave.style.display = stage&&!building?'block':'none'; doneB.style.display = building?'block':'none';
