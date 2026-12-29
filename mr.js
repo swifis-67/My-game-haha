@@ -113,7 +113,7 @@ window.startMR = async (shot, onExit) => {
     for(const w of root.querySelectorAll('.win')){ if(!dir) break; w.at ||= [...dir]; home = w.at;
       const dx = Math.atan2(Math.sin(dir[0]-home[0]),Math.cos(dir[0]-home[0])); w.style.translate = `${-dx*W/1.15}px ${(dir[1]-home[1])*H/.75}px`; }
     if(now>menuUntil || window.mrPlaying) holo.style.display = 'none';
-    if(model && video.videoWidth && now-last>50){ last = now; hands = model.detectForVideo(video,performance.now()).landmarks; }
+    if(model && video.videoWidth && now-last>(window.mrHandGap||50)){ last = now; hands = model.detectForVideo(video,performance.now()).landmarks; }
     const sc = Math.max(W/video.videoWidth,H/video.videoHeight), ox = (W-video.videoWidth*sc)/2, oy = (H-video.videoHeight*sc)/2;
     const seen = [];
     for(let i=0;i<2;i++){

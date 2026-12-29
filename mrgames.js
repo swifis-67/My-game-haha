@@ -51,7 +51,10 @@ window.MRGames = ({root,W,H,video,setMenu,appMenu,dir}) => {
   }
   // cover blocks are stored as directions in the room, so they stay put when you turn
   let blocks = [], base = null, mode = 'solo', stage = null, owner = true, allowed = false, building = false, goal = .5, drones = [];
-  const turn = () => { const d = dir(); if(!d) return [0,0]; base ||= [...d]; return [Math.atan2(Math.sin(d[0]-base[0]),Math.cos(d[0]-base[0])), d[1]-base[1]]; };
+  const turn = () => { const d = dir(); if(!d) return [0,0]; base ||= [...d]; return [eased[0], eased[1]]; };
+  let eased = [0,0];
+  const ease = dt => { const d = dir(); if(!d) return; base ||= [...d]; const k = 1-Math.exp(-dt*25);
+    eased[0] += Math.atan2(Math.sin(d[0]-base[0]-eased[0]),Math.cos(d[0]-base[0]-eased[0]))*k; eased[1] += (d[1]-base[1]-eased[1])*k; };
   const toScreen2 = (y,p) => { const t = turn(); return [W/2+(y-t[0])*W/1.15*zoom, H/2-(p-t[1])*H/.75*zoom]; };
   const rect = b => { const [x,y] = toScreen2(b[0],b[1]), w = W*.22*zoom, h = H*.28*zoom; return [x-w/2,y-h/2,w,h]; };
   const covered = (x,y) => blocks.some(b=>{ const r = rect(b); return x>r[0]&&x<r[0]+r[2]&&y>r[1]&&y<r[1]+r[3]; });
@@ -157,31 +160,36 @@ window.MRGames = ({root,W,H,video,setMenu,appMenu,dir}) => {
     else if(court){ const a = spot(0,0)[0], b = spot(1,0)[0]; goal = Math.max(.15,Math.min(.85,(e.clientX-a)/(b-a||1))); say('Goal placed'); } };
   root.addEventListener('pointerdown',tap);
 
+  let three = null, gone = false, fps = 60;
+  window.MR3D?.(root,W,H).then(x=>gone?x.stop():three=x).catch(()=>say('3D could not load'));
   let prev = performance.now(); const held = [false,false];
   return {
     games,
-    stop(){ window.mrPlaying = false; stopFire(); clearInterval(beat); pose?.close(); window.mrData = null; },
+    stop(){ gone = true; three?.stop(); window.mrHandGap = 0; window.mrPlaying = false; stopFire(); clearInterval(beat); pose?.close(); window.mrData = null; },
     frame(g,hands,toScreen,now){
-      const dt = Math.min(.05,(performance.now()-prev)/1000); prev = performance.now();
+      const dt = Math.min(.05,(performance.now()-prev)/1000); prev = performance.now(); ease(dt);
+      fps += (1/Math.max(dt,.004)-fps)*.05;
+      window.mrHandGap = stage==='play' && game==='war' ? 200 : 0;       // the gun uses buttons, so hands can be read less often
       g.textAlign = 'center'; g.font = 'bold 16px sans-serif';
       if(stage!=='play' && !building && ball) ball = null;
       scopeB.style.display = shootB.style.display = game==='war'&&stage==='play'?'block':'none';
       if((game!=='war'||stage!=='play') && zoom>1) scope(false);
       if(stage!=='play') stopFire();
-      if(pose && (game==='war'||game==='football') && now-poseAt>90 && video.videoWidth){ poseAt = now;
+      if(pose && stage==='play' && ((game==='war'&&mode==='pvp')||game==='football') && now-poseAt>100 && video.videoWidth){ poseAt = now;
         const r = pose.detectForVideo(video,performance.now()).landmarks;
         bodies = r.filter(l=>l[11].visibility>.6 && l[12].visibility>.6).map(l=>l.map(q=>[...toScreen(q),q.visibility])); }
       const playing = stage==='play';
       leave.style.display = stage&&!building?'block':'none'; doneB.style.display = building?'block':'none';
       serveB.style.display = playing&&game!=='war'?'block':'none';
-      for(const b of blocks){ if(game!=='war') break; const r = rect(b); g.fillStyle = building?'#29b6f688':'#29b6f633'; g.strokeStyle = '#6ff'; g.lineWidth = 2; g.fillRect(...r); g.strokeRect(...r); }
+      for(const b of blocks){ if(game!=='war') break; const r = rect(b); g.fillStyle = building?'#29b6f688':'#29b6f633'; g.strokeStyle = '#6ff'; g.lineWidth = 2; if(three){ const c = three.put(b,'crate',r[0]+r[2]/2,r[1]+r[3]/2); c.scale.set(r[2],r[3],Math.min(r[2],r[3])*.6); c.rotation.set(.08,-(r[0]+r[2]/2-W/2)/W*.5,0); }
+        else { g.fillRect(...r); g.strokeRect(...r); } if(building) g.strokeRect(...r); }
       if(game==='war' && playing){
         if(mode==='solo'){
           while(drones.length<3) drones.push({y:turn()[0]+(Math.random()-.5)*2.4,p:turn()[1]+Math.random()*.3,hp:36,a:Math.random()*7,fire:now+4000+Math.random()*3000});
           for(const d of drones){ d.a += dt; d.y += Math.cos(d.a)*dt*.25; d.p += Math.sin(d.a*1.7)*dt*.08;
             const [x,y] = toScreen2(d.y,d.p); if(covered(x,y)){ d.fire = now+2000; continue; }       // behind cover: hidden
-            g.fillStyle = '#333'; g.beginPath(); g.ellipse(x,y,28*zoom,14*zoom,0,0,7); g.fill(); g.fillRect(x-42*zoom,y-12*zoom,84*zoom,3*zoom);
-            g.fillStyle = now>d.fire-700?'#ff1744':'#ff8a80'; g.beginPath(); g.arc(x,y,6*zoom,0,7); g.fill();
+            if(three){ const o = three.put(d,'drone',x,y+Math.sin(d.a*3)*4*zoom); o.scale.setScalar(zoom); o.rotation.set(.3,Math.sin(d.a)*.5,-Math.cos(d.a)*.25);
+              o.rotors.forEach((b,i)=>b.rotation.y = now*.05+i); o.eye.scale.setScalar(now>d.fire-700?8:5); }
             if(now>d.fire){ d.fire = now+3000+Math.random()*3000; if(x>0&&x<W&&y>0&&y<H){ hp -= 8; flash = {t:now}; if(hp<=0){ hp = 100; them++; say('Knocked out'); } } } } }
         drawGun(g,now);
       }
@@ -195,7 +203,9 @@ window.MRGames = ({root,W,H,video,setMenu,appMenu,dir}) => {
         ball.v += (ball.to?1:-1)*ball.sp*dt; ball.u = Math.max(0,Math.min(1,ball.u+ball.du*dt));
         const [x,y] = spot(ball.u,ball.v), lift = Math.sin(Math.max(0,Math.min(1,ball.v))*Math.PI)*H*(game==='badminton'?.3:game==='tennis'?.18:.04), r = 10+ball.v*14;
         g.fillStyle = '#0006'; g.beginPath(); g.ellipse(x,y,r,r/3,0,0,7); g.fill();
-        g.font = r*2+'px sans-serif'; g.fillText({tennis:'🎾',badminton:'🏸',football:'⚽'}[game],x,y-lift+r*.7); g.font = 'bold 16px sans-serif';
+        if(three){ const o = three.put(game,{tennis:'ball',badminton:'shuttle',football:'football'}[game],x,y-lift); o.scale.setScalar(r);
+          if(game==='badminton') o.rotation.z = ball.to?2.6:.5; else o.rotation.x += dt*9*(ball.to?1:-1); }
+        g.font = r*2+'px sans-serif'; if(!three) g.fillText({tennis:'🎾',badminton:'🏸',football:'⚽'}[game],x,y-lift+r*.7); g.font = 'bold 16px sans-serif';
         if(ball.to===1 && ball.v>.7){
           const reach = bodies.flatMap(b=>[27,28,31,32].filter(i=>b[i][2]>.5).map(i=>b[i]));
           const struck = game==='football' ? (reach.length?reach:hands.map(p=>p[9])).some(q=>Math.hypot(q[0]-x,q[1]-(y-lift))<70)
@@ -212,6 +222,8 @@ window.MRGames = ({root,W,H,video,setMenu,appMenu,dir}) => {
       g.fillStyle = '#fff';
       if(game) g.fillText(`🪙${coins}  ${friend()?'👥 friend':'🤖 solo'}  ${game==='war'?`❤️${hp} ${friend()?'vs '+foe:''}  ${me}-${them}`:`${me} - ${them}`}`,W/2,46);
       if(performance.now()<until) g.fillText(note,W/2,70,W-20);
+      if(game) g.fillText(Math.round(fps)+' FPS',W-40,H/2);
+      three?.render();
     }
   };
 };
