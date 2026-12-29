@@ -29,19 +29,28 @@ window.MRPractice = async ({root,W,H,video,dir,onExit}) => {
   const ball = mesh(new T.SphereGeometry(R,32,24),new T.MeshStandardMaterial({map,roughness:.45}),scene); ball.castShadow = true;
 
   // field and goal
+  let deco, walls = [], front = false, body = [], air = null, streak = 0, best = 0, wait = 0, touched = 0;
   const field = new T.Group(), goal = new T.Group(); scene.add(field,goal);
   let size = 4, gw = 1.6, gh = .8, level = 1;
   const LEVELS = [['Easy',1.25,.22],['Normal',1,.17],['Hard',.75,.13]];
   const clear = g => { g.traverse(o=>{ o.geometry?.dispose(); o.material?.dispose(); }); g.clear(); };
   const rod = (g,a,b,r,m) => { const d = b.clone().sub(a), o = mesh(new T.CylinderGeometry(r,r,d.length(),10),m,g); o.position.copy(a).addScaledVector(d,.5); o.quaternion.setFromUnitVectors(new V(0,1,0),d.normalize()); o.castShadow = true; };
   function buildField(){
-    clear(field); const w = size, l = size*1.5, line = glow(0x22e6ff);
-    mesh(new T.PlaneGeometry(w,l),glow(0x16c96b,.22),field,0,.003,0).rotation.x = -Math.PI/2;
+    clear(field); const w = size, l = size*1.5, line = glow(0xffffff); deco = new T.Group(); field.add(deco); walls = [];
+    for(let n=0;n<10;n++) mesh(new T.PlaneGeometry(w,l/10),glow(n%2?0x17a34a:0x22c55e,.45),field,0,.003,-l/2+l/20+n*l/10).rotation.x = -Math.PI/2;
     for(const [x,z,a,b] of [[0,-l/2,w,.03],[0,l/2,w,.03],[0,0,w,.03],[-w/2,0,.03,l],[w/2,0,.03,l]]) mesh(new T.BoxGeometry(a,.008,b),line,field,x,.008,z);
     mesh(new T.RingGeometry(w*.14,w*.14+.025,48),line,field,0,.009,0).rotation.x = -Math.PI/2;
     for(const [x,z,len,rot] of [[-w/2,0,l,1.5708],[w/2,0,l,1.5708],[0,-l/2,w,0],[0,l/2,w,0]]){
-      mesh(new T.PlaneGeometry(len,.6),glow(0x8b5cf6,.14),field,x,.3,z).rotation.y = rot;
-      mesh(new T.BoxGeometry(len,.02,.02),line,field,x,.6,z).rotation.y = rot; }
+      const m = glow(0x22e6ff,.12); walls.push(m); mesh(new T.PlaneGeometry(len,1.2),m,deco,x,.6,z).rotation.y = rot;
+      for(const y of [.03,1.2]) mesh(new T.BoxGeometry(len,.03,.03),glow(y>1?0x22e6ff:0xa855f7),deco,x,y,z).rotation.y = rot; }
+    const seats = [], colors = [], c = new T.Color();
+    for(const [x,z,len,rot] of [[0,-l/2,w,0],[-w/2,0,l,Math.PI/2],[w/2,0,l,-Math.PI/2]]){
+      const side = new T.Group(); side.position.set(x,0,z); side.rotation.y = rot; deco.add(side);
+      for(let t=0;t<3;t++){ mesh(new T.BoxGeometry(len+t*.6,.3,.35),glow([0x1e3a8a,0x5b21b6,0xc2410c][t],.9),side,0,.25+t*.32,-.4-t*.36);
+        for(let n=0;n<len*14;n++){ const q = new V((Math.random()-.5)*len,.46+t*.32,-.4-t*.36).applyAxisAngle(new V(0,1,0),rot); seats.push(q.x+x,q.y,q.z+z); c.setHSL(Math.random(),.9,.65); colors.push(c.r,c.g,c.b); } } }
+    const g = new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(seats,3)); g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    deco.add(new T.Points(g,new T.PointsMaterial({size:.08,vertexColors:true})));
+    for(const x of [-w/2-.8,w/2+.8]) for(const z of [-l/2-.8,l/2]){ rod(deco,new V(x,0,z),new V(x,2.6,z),.035,glow(0x94a3b8)); mesh(new T.BoxGeometry(.45,.22,.1),glow(0xfffbe6),deco,x,2.65,z).lookAt(field.position.x,0,field.position.z); }
   }
   let keeper = null;
   function buildGoal(){
@@ -77,6 +86,28 @@ window.MRPractice = async ({root,W,H,video,dir,onExit}) => {
   let step = 'area', placed = false, shots = 0, goals = 0, time = 0, power = 0, note = '', noteAt = 0, pose = null, poseAt = 0, cost = 30, feet = {}, seen = 'loading leg tracking';
   const say = t => { note = t; noteAt = performance.now(); };
   const button = (t,fn) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = 'margin:3px;padding:14px;background:linear-gradient(135deg,#2563eb,#7c3aed)'; b.onclick = fn; ui.appendChild(b); };
+  async function flip(on){
+    front = on; video.srcObject?.getTracks().forEach(t=>t.stop());
+    try{ const s = await navigator.mediaDevices.getUserMedia({video:{facingMode:on?'user':'environment',width:{ideal:1280}}});
+      if(!root.isConnected) return s.getTracks().forEach(t=>t.stop());
+      video.srcObject = s; window.mrMirror = on; video.style.transform = on?'scaleX(-1)':''; await video.play(); feet = {}; }
+    catch{ say('Could not open that camera'); if(on && !dead){ await flip(false); show('area'); } }
+  }
+  function juggle(){ flip(true); size = 3; field.position.set(0,0,-3); field.rotation.y = 0; buildField(); placed = true; air = null; streak = 0; wait = 1.5; show('juggle'); }
+  // juggling runs in screen space so the ball lines up with your body in the mirror view
+  function juggling(dt){
+    const r = H*.04, G = H*[.55,.75,1][level];
+    if(!air){ wait -= dt; ball.visible = false; if(wait>0) return;
+      const f = Object.values(feet); if(!f.length){ say('Step back until your feet show'); return; }
+      air = {x:f[0].x,y:H*.15,vx:0,vy:0}; }
+    ball.visible = true; air.vy += G*dt; air.x += air.vx*dt; air.y += air.vy*dt; touched -= dt;
+    if((air.x<r && air.vx<0) || (air.x>W-r && air.vx>0)){ air.vx *= -.9; sound(600,.1,.15); }
+    const parts = [...Object.values(feet).map(f=>[f.x,f.y,f.vy*H]),...body.map(q=>[q[0],q[1],0])];
+    const hit = air.vy>0 && touched<=0 && parts.find(q=>Math.hypot(q[0]-air.x,q[1]-air.y)<r+H*.045);
+    if(hit){ air.vy = -clamp(H*.7-Math.min(0,hit[2])*.3,H*.6,H); air.vx = clamp((air.x-hit[0])*3,-W*.4,W*.4); touched = .3; streak++; best = Math.max(best,streak); sound(160,.12,.5); navigator.vibrate?.(20); }
+    rayAt(air.x,air.y).at(2.2,ball.position); ball.rotation.x -= dt*5;
+    if(air.y>H*.95){ sound(90,.15,.4); say('Dropped at '+streak); air = null; streak = 0; wait = 1.5; }
+  }
   const vel = new V(); let state = 'rest', scored = false, flight = 0, held = -1, trail = [];
   function resetBall(){
     const f = new V(0,0,1).applyAxisAngle(new V(0,1,0),goal.rotation.y);
@@ -98,10 +129,15 @@ window.MRPractice = async ({root,W,H,video,dir,onExit}) => {
       button('⚽ Reset ball',resetBall); button('↻ Restart',()=>{ shots = goals = time = 0; resetBall(); });
       button('Level: '+LEVELS[level][0],()=>{ level = (level+1)%3; buildGoal(); show('play'); });
       button('✎ Redo area',()=>show('area')); }
+    if(s==='juggle'){ say('Prop the phone up, step back 2–3 m');
+      button('Level: '+LEVELS[level][0],()=>{ level = (level+1)%3; show('juggle'); });
+      button('📷 Rear camera',()=>{ flip(false); placed = false; size = 4; buildField(); show('area'); }); }
+    else button('🤳 Front camera: juggle',juggle);
     button('⬅ Leave',stop);
-    field.visible = placed; goal.visible = s!=='area'; ball.visible = s==='play';
+    deco.visible = s!=='juggle';
+    field.visible = placed; goal.visible = s==='goal'||s==='play'; ball.visible = s==='play'; if(s==='juggle') field.visible = true;
   }
-  const tap = e => { if(e.target.closest('button,.win') || step==='play') return; const q = onFloor(e.clientX,e.clientY); if(!q) return say('Aim the phone down at the floor');
+  const tap = e => { if(e.target.closest('button,.win') || step==='play' || step==='juggle') return; const q = onFloor(e.clientX,e.clientY); if(!q) return say('Aim the phone down at the floor');
     if(step==='area'){ field.position.copy(q); field.rotation.y = cam.rotation.y; placed = field.visible = true; } else goal.position.copy(q); };
   root.addEventListener('pointerdown',tap);
 
@@ -119,6 +155,7 @@ window.MRPractice = async ({root,W,H,video,dir,onExit}) => {
     if(!pose || now-poseAt<Math.max(33,cost*2) || !video.videoWidth) return;
     const t0 = performance.now(), l = pose.detectForVideo(video,t0).landmarks[0]; cost = cost*.8+(performance.now()-t0)*.2; poseAt = now;
     const names = [];
+    body = l ? [0,25,26].filter(i=>l[i].visibility>.5).map(i=>toScreen(l[i])) : [];
     for(const [side,ids] of [['Left',[31,29,27]],['Right',[32,30,28]]]){
       const i = l && ids.find(i=>l[i].visibility>.6), old = feet[side];
       if(i===undefined || i===null || !l){ delete feet[side]; continue; }
@@ -161,8 +198,8 @@ window.MRPractice = async ({root,W,H,video,dir,onExit}) => {
     if(ball.position.y<R){ ball.position.y = R; if(vel.y<-.8){ sound(100,.1,Math.min(.4,-vel.y*.08)); vel.y *= -.62; vel.x *= .9; vel.z *= .9; } else { vel.y = 0; vel.multiplyScalar(1-1.1*dt); } }
     // holographic walls
     const f = local(ball.position,field), v = vel.clone().applyAxisAngle(new V(0,1,0),-field.rotation.y); let hit = false;
-    for(const [ax,lim] of [['x',size/2-R],['z',size*.75-R]]) if(Math.abs(f[ax])>lim && f.y<1.2){ f[ax] = Math.sign(f[ax])*lim; v[ax] *= -.65; hit = true; }
-    if(hit){ ball.position.copy(world(f,field)); vel.copy(v.applyAxisAngle(new V(0,1,0),field.rotation.y)); sound(600,.1,.15); }
+    for(const [ax,lim] of [['x',size/2-R],['z',size*.75-R]]) if(Math.abs(f[ax])>lim && f.y<2.5){ f[ax] = Math.sign(f[ax])*lim; v[ax] *= -.92; hit = true; }
+    if(hit){ ball.position.copy(world(f,field)); vel.copy(v.applyAxisAngle(new V(0,1,0),field.rotation.y)); sound(600,.1,.15); walls.forEach(m=>m.opacity = .45); }
     // goal: posts, keeper, net
     const k = LEVELS[level][1], w = gw*k/2, h = gh*k, q = local(ball.position,goal), gv = vel.clone().applyAxisAngle(new V(0,1,0),-goal.rotation.y);
     const bounce = n => { const into = gv.dot(n); if(into<0){ gv.addScaledVector(n,-1.7*into); sound(900,.25,.3); } };
@@ -182,22 +219,25 @@ window.MRPractice = async ({root,W,H,video,dir,onExit}) => {
   function celebrate(){ say('⚽ GOAL!'); sound(900,1.6,.5,true); sound(520,.5,.2); navigator.vibrate?.([60,40,120]); party = 2; confetti.visible = true;
     for(let i=0;i<200;i++){ confetti.geometry.attributes.position.setXYZ(i,goal.position.x,gh,goal.position.z); bits[i].set((Math.random()-.5)*3,Math.random()*3,(Math.random()-.5)*3); } }
 
-  function stop(){ if(dead) return; dead = true; root.removeEventListener('pointerdown',tap); pose?.close(); clear(scene); map.dispose(); ren.dispose(); ren.forceContextLoss(); ren.domElement.remove(); ui.remove(); hud.remove(); ac?.close(); onExit(); }
+  function stop(){ if(dead) return; dead = true; if(front) flip(false); root.removeEventListener('pointerdown',tap); pose?.close(); clear(scene); map.dispose(); ren.dispose(); ren.forceContextLoss(); ren.domElement.remove(); ui.remove(); hud.remove(); ac?.close(); onExit(); }
   buildField(); show('area');
   let prev = performance.now(), base = null, shown = 0;
   return { stop,
     frame(g,hands,toScreen,now){
       const dt = Math.min(.05,(performance.now()-prev)/1000); prev = performance.now();
-      const d = dir(); if(d){ base ??= d[0]; cam.rotation.set(d[1],base-d[0],0); } else cam.rotation.x = -.5;
+      const d = front?null:dir(); cam.position.y = front?1:1.4; if(d){ base ??= d[0]; cam.rotation.set(d[1],base-d[0],0); } else cam.rotation.set(front?-.12:-.5,0,0);
       cam.updateMatrixWorld();
       track(g,toScreen,now);
       if(step==='play'){ time += dt; throwing(hands,now); for(let i=0;i<4;i++) physics(dt/4); }
+      if(step==='juggle') juggling(dt);
+      walls.forEach(m=>m.opacity += (.12-m.opacity)*.1);
+      if(front){ g.fillStyle = '#22e6ff66'; g.fillRect(0,0,6,H); g.fillRect(W-6,0,6,H); }
       if(keeper) keeper.position.x = Math.sin(now/650)*(gw*LEVELS[level][1]/2-.15);
       if(party>0){ party -= dt; const a = confetti.geometry.attributes.position; bits.forEach((v,i)=>{ v.y -= 4*dt; a.setXYZ(i,a.getX(i)+v.x*dt,Math.max(0,a.getY(i)+v.y*dt),a.getZ(i)+v.z*dt); }); a.needsUpdate = true; confetti.visible = party>0; }
       for(const f of Object.values(feet)){ g.strokeStyle = '#39ff88'; g.lineWidth = 3; g.beginPath(); g.arc(f.x,f.y,H*.025,0,7); g.stroke(); }
       if(now-shown>100){ shown = now;
         const far = Math.hypot(ball.position.x-goal.position.x,ball.position.z-goal.position.z).toFixed(1), clock = `${time/60|0}:${String(time%60|0).padStart(2,'0')}`;
-        hud.textContent = (step==='play' ? `⚽ ${goals}/${shots} · ${shots?Math.round(goals/shots*100):0}% · ${clock} · ${far} m · power ${'▮'.repeat(Math.round(power*8))||'–'} ` : '')
+        hud.textContent = (step==='juggle' ? `🤹 ${streak} · best ${best} ` : '') + (step==='play' ? `⚽ ${goals}/${shots} · ${shots?Math.round(goals/shots*100):0}% · ${clock} · ${far} m · power ${'▮'.repeat(Math.round(power*8))||'–'} ` : '')
           + (now-noteAt<3500?` ${note} `:'') + ` | ${seen} · ${hands.length?'✋ hand seen':'✋ none'}`; }
       ren.render(scene,cam);
     }

@@ -71,7 +71,7 @@ window.startMR = async (shot, onExit) => {
   }
   function exit(){ if(leaving) return; leaving = performance.now(); holo.style.display = 'none';
     root.querySelectorAll('.win,.x').forEach(e=>e.remove()); }
-  function done(){ alive = false; removeEventListener('deviceorientation',turned); mg.stop(); stream?.getTracks().forEach(t=>t.stop()); model?.close(); root.remove(); onExit(); }
+  function done(){ alive = false; removeEventListener('deviceorientation',turned); mg.stop(); stream?.getTracks().forEach(t=>t.stop()); video.srcObject?.getTracks().forEach(t=>t.stop()); window.mrMirror = false; model?.close(); root.remove(); onExit(); }
   root.querySelector('.x').onclick = exit;
   const apps = [['▶ YouTube',youtube],
     ...[['🔎 Google','https://www.google.com'],['🌐 Chrome','https://www.google.com/chrome/'],['📸 Instagram','https://www.instagram.com']].map(([n,u])=>
@@ -129,9 +129,10 @@ window.startMR = async (shot, onExit) => {
     for(const h of hands) h.forEach((q,j)=>{ const to = h.to[j]; q.x += (to.x-q.x)*ease(26); q.y += (to.y-q.y)*ease(26); });
     const sc = Math.max(W/video.videoWidth,H/video.videoHeight), ox = (W-video.videoWidth*sc)/2, oy = (H-video.videoHeight*sc)/2;
     const seen = [];
+    const toS = q => { const x = ox+q.x*video.videoWidth*sc; return [window.mrMirror?W-x:x, oy+q.y*video.videoHeight*sc]; };
     for(let i=0;i<2;i++){
       const lm = hands[i]; if(!lm){ grab[i] = null; pinched[i] = false; continue; }
-      const p = lm.map(q=>[ox+q.x*video.videoWidth*sc, oy+q.y*video.videoHeight*sc]);
+      const p = lm.map(toS);
       seen.push(p);
       g.strokeStyle = '#6ff'; g.lineWidth = 3; g.fillStyle = '#fff';
       for(const b of bones){ g.beginPath(); b.forEach((j,n)=>n?g.lineTo(...p[j]):g.moveTo(...p[j])); g.stroke(); }
@@ -152,6 +153,6 @@ window.startMR = async (shot, onExit) => {
       if(down && grab[i]) move(grab[i].w,x-grab[i].dx,y-grab[i].dy); else grab[i] = null;
       pinched[i] = down;
     }
-    mg.frame(g,seen,q=>[ox+q.x*video.videoWidth*sc, oy+q.y*video.videoHeight*sc],now);
+    mg.frame(g,seen,toS,now);
   })(0);
 };
