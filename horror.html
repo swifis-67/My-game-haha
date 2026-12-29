@@ -7,13 +7,13 @@ button{border:1px solid #4cf;border-radius:12px;background:#0a2a44cc;color:#fff;
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const $ = i=>document.getElementById(i), say = t=>$('top').textContent = t, V = (x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const GAME = new URLSearchParams(location.search).get('game')||'granny', KEY = GAME==='granny'?'grannyMap':'map_'+GAME;
-const TYPES = {hide:['🛏 Bed / hide',1.8,.55,.9],spot:['📦 Item spot',.3,.3,.3],wall:['🧱 Wall',1,2.2,.12],rwall:['📐 Real wall',1,2.5,.1],door:['🚪 Exit door',.9,2,.1],vent:['🌀 Vent',.6,.4,.1],plug:['🔌 Plug',.2,.3,.1],table:['🪑 Table',1,.75,.6],block:['⬛ Block',.5,.5,.5],spawn:['👵 Granny spawn',.4,1.5,.4],crate:['📦 Crate',.5,.5,.5],low:['🚧 Barrier',1,.5,.25],pillar:['🏛 Pillar',.3,1.8,.3],goal:['🥅 Goal',1.2,.9,.3],keeper:['🧤 Keeper line',1.2,.05,.1],start:['🚩 Start point',.3,.02,.3]};
-const PICK = {war:['rwall','wall','crate','low','pillar','block','table','spawn'],football:['rwall','goal','keeper','start','wall','low','block'],badminton:['rwall','start','wall','low','pillar','block'],tennis:['rwall','start','wall','low','pillar','block']}[GAME];
+const TYPES = {hide:['🛏 Bed / hide',1.8,.55,.9],spot:['📦 Item spot',.3,.3,.3],wall:['🧱 Wall',1,2.2,.12],rwall:['📐 Real wall',1,2.5,.1],furn:['🛋 Furniture',1,.75,.6],door:['🚪 Exit door',.9,2,.1],vent:['🌀 Vent',.6,.4,.1],plug:['🔌 Plug',.2,.3,.1],table:['🪑 Table',1,.75,.6],block:['⬛ Block',.5,.5,.5],spawn:['👵 Granny spawn',.4,1.5,.4],crate:['📦 Crate',.5,.5,.5],low:['🚧 Barrier',1,.5,.25],pillar:['🏛 Pillar',.3,1.8,.3],goal:['🥅 Goal',1.2,.9,.3],keeper:['🧤 Keeper line',1.2,.05,.1],start:['🚩 Start point',.3,.02,.3]};
+const PICK = {war:['rwall','furn','wall','crate','low','pillar','block','table','spawn'],football:['rwall','furn','goal','keeper','start','wall','low','block'],badminton:['rwall','furn','start','wall','low','pillar','block'],tennis:['rwall','furn','start','wall','low','pillar','block']}[GAME];
 const LOOT = {key:'🔑 Key',screw:'🪛 Screwdriver',fuse:'⚡ Fuse',battery:'🔋 Battery',note:'📜 Note'};
 let map = {items:[],crumbs:[]};
-const FLOOR = ['hide','wall','rwall','door','table','block','spawn','crate','low','pillar','goal','keeper','start'];
-const DRAWN = ['rwall','hide'];                       // placed with two taps, so they fit the real size
-const dims = it => { const [,w,h,d] = TYPES[it.t]; return [it.w||w,h,d]; };
+const FLOOR = ['furn','hide','wall','rwall','door','table','block','spawn','crate','low','pillar','goal','keeper','start'];
+const DRAWN = ['rwall','hide','furn'];                       // placed with two taps, so they fit the real size
+const dims = it => { const [,w,h,d] = TYPES[it.t]; return [it.w||w,it.h||h,it.d||d]; };
 function tidy(){ map.items ||= []; map.crumbs ||= []; map.items.forEach(i=>{ if(i.y<0 || (FLOOR.includes(i.t) && i.y<.5)) i.y = 0; }); map.crumbs.forEach(c=>c[1] = 0); }
 const read = k => { try{ return JSON.parse(localStorage.getItem(k)); }catch{ return null; } };
 map = read(KEY) || read(KEY+'_saved') || map; map.scan ||= read('grannyMap')?.scan; tidy();
@@ -31,16 +31,26 @@ function draw(real){
   holo.clear(); meshes.clear(); keeperFig = null;
   for(const it of map.items){
     const [w,h,d] = dims(it), node = new T.Group(), at = new T.Group(); node.add(at); at.position.y = h/2;
-    if(it.t==='rwall'){
-      put(at,new T.BoxGeometry(w,h,.02),hider).renderOrder = -1;
-      if(!real) at.add(box(w,h,d,0xffaa33));
-    } else if(!real){ at.add(box(w,h,d,it.t==='door'?0x22ff88:0x2299ff)); }
+    const found = it.t==='rwall' || it.t==='furn' || it.real;          // a real thing in the house
+    if(!real){
+      if(it.t==='rwall') put(at,new T.BoxGeometry(w,h,.02),hider).renderOrder = -1;
+      const col = it===picked?0xffdd00:{rwall:0x00d5ff,hide:0xff4fa0,furn:0xaa55ff,door:0x22ff88}[it.t]||0x2299ff, b = box(w,h,d,col);
+      if(it===picked) b.material.opacity = .5; at.add(b);
+      if(found||it===picked||it.t==='hide'){ const name = {rwall:'WALL',hide:'BED',furn:'FURNITURE'}[it.t]||TYPES[it.t][0];
+        for(const z of [d/2+.08,-d/2-.08]) at.add(label(name+' '+w.toFixed(1)+' m',0,it.t==='rwall'?0:h/2+.12,z)); }
+    } else if(found){ put(at,new T.BoxGeometry(w,h,Math.min(d,it.t==='rwall'?.02:d)),hider).renderOrder = -1; }
     else if(GAME==='granny' && (it.t==='spot'||it.t==='spawn')) continue;          // only the item itself is seen
     else if(GAME==='football') hologram(at,it,w,h,d);
     else at.add(new T.Mesh(new T.BoxGeometry(w,h,d),std(0xffffff,{map:texture(it.t),roughness:.85})));
     place(node,it); holo.add(node); meshes.set(it,node);
   }
   if(real && GAME==='football') pitch();
+}
+const labels = {};
+function label(text,x,y,z){
+  if(!labels[text]){ const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g2 = c.getContext('2d'); g2.fillStyle = '#000b'; g2.fillRect(0,0,256,64);
+    g2.fillStyle = '#fff'; g2.font = 'bold 28px sans-serif'; g2.textAlign = 'center'; g2.fillText(text,128,42,248); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; labels[text] = t; }
+  const s = new T.Sprite(new T.SpriteMaterial({map:labels[text],transparent:true,depthWrite:false})); s.position.set(x,y,z); s.scale.set(.48,.12,1); return s;
 }
 function place(node,it){ node.position.set(it.x,it.y,it.z); node.rotation.y = it.r; }
 // ----- football: holographic blue with dark blue lines -----
@@ -152,16 +162,17 @@ function buttons(list){ $('bar').textContent = ''; for(const [t,f] of list){ con
 const clearLoot = ()=>g?.loot.forEach(l=>world.remove(l.m));
 let start0 = null, depthOk = false;
 function redraw(){ anchors.clear(); save(); draw(); }
-function build(){ mode = 'build'; clearLoot(); g = null; start0 = null; drones.forEach(d=>world.remove(d.m)); drones = []; ball = null; ballMesh.visible = false; pal.material = palPlain; paused = false; ghost.visible = false; $('dark').style.display = 'none'; draw(); holo.visible = true;
+function build(){ picked = null; moving = false; if(tool==='edit') tool = 'hide'; mode = 'build'; clearLoot(); g = null; start0 = null; drones.forEach(d=>world.remove(d.m)); drones = []; ball = null; ballMesh.visible = false; pal.material = palPlain; paused = false; ghost.visible = false; $('dark').style.display = 'none'; draw(); holo.visible = true;
   say('Aim the ring, tap to place. Bed and Real wall need 2 taps: one end, then the other. Walk every room.');
   let sure = 0;
   buttons([['💾 Save',()=>{ let ok = save(); try{ localStorage.setItem(KEY+'_saved',JSON.stringify(map)); }catch{ ok = false; } say(ok?'✅ Saved. Next time tap the same 2 floor marks.':'❌ Could not save. Browser storage is full or blocked.'); }],
     ['📂 Load saved',()=>{ const m = read(KEY+'_saved'); if(!m) return say('Nothing saved yet'); map = m; tidy(); marks.clear(); Object.keys(map.scan||{}).forEach(mark); redraw(); say('✅ Loaded your saved map'); }],
+    ['✏️ Edit',()=>{ tool = 'edit'; start0 = null; say('Point the ring at a wall or object and tap it'); }],
     ...Object.entries(TYPES).filter(([k])=>PICK?PICK.includes(k):!['goal','keeper','start','crate','low','pillar'].includes(k)).map(([k,v])=>[v[0],()=>{ tool = k; start0 = null; say('Placing '+v[0]+(DRAWN.includes(k)?': tap one end, then the other end':'')); }]),
     ['↩ Undo',()=>{ map.items.pop(); redraw(); }],['🗑 Clear',()=>{ if(Date.now()-sure>3000){ sure = Date.now(); return say('Tap Clear again to remove everything'); } map = {items:[],crumbs:[]}; marks.clear(); redraw(); }],
     ['📡 Scan house',scan],['⬇ Set floor',()=>{ if(!ret.visible) return say('Point the ring at the floor first'); world.position.y = V().setFromMatrixPosition(ret.matrix).y; world.updateMatrixWorld(); say('Floor set'); }],
     ['🎯 Re-align',()=>{ mode = 'align'; first = null; world.visible = false; anchors.clear(); buttons([]); say('Tap floor mark 1'); }],['▶ PLAY',()=>{ host = true; start(); }]]); }
-function scan(){ mode = 'scan'; holo.visible = true; say('Move slowly, side to side. Look at walls, beds and furniture from 1 to 3 metres. Depth scan: '+(depthOk?'ON':'OFF (basic scan)')); buttons([['✔ Done scanning',()=>{ save(); build(); }],['🗑 Rescan',()=>{ map.scan = {}; marks.clear(); for(const k in seenTwice) delete seenTwice[k]; }]]); }
+function scan(){ mode = 'scan'; picked = null; holo.visible = true; draw(); say('Move slowly. Look at walls, beds and furniture from 1 to 3 metres. Depth scan: '+(depthOk?'ON':'OFF (basic scan)')); buttons([['✔ Done scanning',()=>{ detect(); save(); build(); say('Found '+found()+'. Tap ✏️ Edit to fix anything.'); }],['🗑 Rescan',()=>{ map.scan = {}; map.items = map.items.filter(i=>!i.auto); marks.clear(); for(const k in seenTwice) delete seenTwice[k]; anchors.clear(); save(); draw(); }]]); }
 // scanned surfaces, kept as 25 cm cells
 const marks = new T.Group(); world.add(marks);
 const cell = (x,z)=>Math.round(x*4)+','+Math.round(z*4);
@@ -176,6 +187,73 @@ function learnPoint(at,up){               // at: point in AR space, up: how much
   map.scan ||= {}; const old = map.scan[k];
   if(!old || (t==='w' && l.y>(old[3]==='w'?old[1]+.2:1.2))){ map.scan[k] = [+l.x.toFixed(2),+l.y.toFixed(2),+l.z.toFixed(2),t]; mark(k); } }
 function learn(m){ const e = m.elements; learnPoint(V(e[12],e[13],e[14]),e[5]); }
+// ----- turn scanned cells into walls, beds and furniture you can edit -----
+let picked = null, moving = false;
+function gap(it,x,z){ const [w,,d] = dims(it), dx = x-it.x, dz = z-it.z, c = Math.cos(it.r), s = Math.sin(it.r); return Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-w/2),Math.max(0,Math.abs(dx*s+dz*c)-d/2)); }
+const spread = (pts,a) => { const c = Math.cos(a), s = Math.sin(a), u = pts.map(p=>p[0]*c+p[2]*s), v = pts.map(p=>-p[0]*s+p[2]*c);
+  const u0 = Math.min(...u), u1 = Math.max(...u), v0 = Math.min(...v), v1 = Math.max(...v), mu = (u0+u1)/2, mv = (v0+v1)/2;
+  return {len:u1-u0,wide:v1-v0,x:mu*c-mv*s,z:mu*s+mv*c}; };
+function findWalls(pts){
+  const out = []; let rest = [...pts];
+  while(rest.length>=5){
+    let best = null;
+    for(let n=0;n<300;n++){
+      const a = rest[Math.random()*rest.length|0], b = rest[Math.random()*rest.length|0], dx = b[0]-a[0], dz = b[2]-a[2], L = Math.hypot(dx,dz); if(L<.5||L>2.5) continue;
+      const on = rest.filter(p=>Math.abs((p[0]-a[0])*dz-(p[2]-a[2])*dx)/L<.17).map(p=>[((p[0]-a[0])*dx+(p[2]-a[2])*dz)/L,p]).sort((m,k)=>m[0]-k[0]);
+      let run = [];
+      for(let i=0;i<on.length;i++){ if(run.length && on[i][0]-run.at(-1)[0]>.6) run = [];          // a gap is a door
+        run.push(on[i]); if(run.length>=5 && run.at(-1)[0]-run[0][0]>=.6 && (!best||run.length>best.length)) best = [...run]; }
+    }
+    if(!best) break;
+    const run = best.map(q=>q[1]), mx = run.reduce((t,p)=>t+p[0],0)/run.length, mz = run.reduce((t,p)=>t+p[2],0)/run.length;
+    let xx = 0, zz = 0, xz = 0; for(const p of run){ xx += (p[0]-mx)**2; zz += (p[2]-mz)**2; xz += (p[0]-mx)*(p[2]-mz); }
+    const a = .5*Math.atan2(2*xz,xx-zz), f = spread(run,a);
+    out.push({t:'rwall',x:f.x,y:0,z:f.z,r:-a,w:f.len+.2,h:Math.min(2.8,Math.max(1,...run.map(p=>p[1]+.2)))});
+    const used = new Set(run); rest = rest.filter(p=>!used.has(p));
+  }
+  return out;
+}
+function findThings(pts){
+  const grid = new Map(pts.map(p=>[cell(p[0],p[2]),p])), out = [];
+  while(grid.size){
+    const [k,first] = grid.entries().next().value; grid.delete(k); const group = [first], todo = [first];
+    while(todo.length){ const p = todo.pop(), gx = Math.round(p[0]*4), gz = Math.round(p[2]*4);
+      for(let i=-1;i<2;i++) for(let j=-1;j<2;j++){ const key = (gx+i)+','+(gz+j), q = grid.get(key); if(q && Math.abs(q[1]-p[1])<.22){ grid.delete(key); group.push(q); todo.push(q); } } }
+    if(group.length<4) continue;
+    let best = null; for(let i=0;i<18;i++){ const a = i*Math.PI/36, f = spread(group,a); if(!best || (f.len+.22)*(f.wide+.22)<(best.len+.22)*(best.wide+.22)) best = {...f,a}; }
+    let {len,wide,a,x,z} = best; if(wide>len){ [len,wide] = [wide,len]; a += Math.PI/2; }
+    const h = group.reduce((t,p)=>t+p[1],0)/group.length, w = len+.22, d = wide+.22;
+    out.push({t:w>=1.4&&d>=.7&&h<.85?'hide':'furn',x,y:0,z,r:-a,w,h,d});
+  }
+  return out;
+}
+function detect(){
+  const pts = Object.values(map.scan||{}), mine = map.items.filter(i=>!i.auto);
+  const fresh = [...findWalls(pts.filter(p=>p[3]==='w')),...findThings(pts.filter(p=>p[3]==='f'))]
+    .filter(n=>!mine.some(m=>['rwall','wall','hide','furn','table'].includes(m.t) && (m.t==='rwall')===(n.t==='rwall') && gap(m,n.x,n.z)<.3));
+  map.items = [...mine,...fresh.map(n=>({...n,auto:true,real:true}))];
+}
+const found = ()=>{ const n = t=>map.items.filter(i=>i.real && i.t===t).length; return n('rwall')+' walls, '+n('hide')+' beds, '+n('furn')+' furniture'; };
+function forget(it){                     // drop the scan dots under it, so it does not come back by itself
+  for(const [k,p] of Object.entries(map.scan||{})) if((p[3]==='w')===(it.t==='rwall') && gap(it,p[0],p[2])<.25){ delete map.scan[k]; marks.getObjectByName(k)?.removeFromParent(); delete seenTwice[k+p[3]]; }
+}
+function release(it){ for(const x of anchors.get(it)||[]) x.a.delete?.(); anchors.delete(it); }
+function choose(x,z){
+  let best = null, d = .45; for(const it of map.items){ const g2 = gap(it,x,z)+Math.hypot(it.x-x,it.z-z)*.02; if(g2<d){ d = g2; best = it; } }
+  if(!best) return say('Nothing there. Point the ring at the bottom of a wall or on top of an object.');
+  picked = best; editMenu();
+}
+function change(fn){ const it = picked; if(!it) return; release(it); forget(it); delete it.auto; fn(it); save(); draw(); say(info3(it)); }
+const info3 = it => { const [w,h,d] = dims(it); return 'Selected: '+({rwall:'Wall',hide:'Bed',furn:'Furniture'}[it.t]||TYPES[it.t][0])+' · length '+w.toFixed(1)+' · height '+h.toFixed(1)+' · width '+d.toFixed(1)+' m'; };
+function editMenu(){
+  draw(); say(info3(picked));
+  const grow = (i,by) => () => change(it=>{ const v = Math.max(.1,dims(it)[i]+by); it[['w','h','d'][i]] = +v.toFixed(2); });
+  const turnIt = by => () => change(it=>{ it.r += by*Math.PI/180; });
+  buttons([['✔ Done',()=>{ picked = null; moving = false; build(); }],['✥ Move',()=>{ moving = true; say('Tap where it should go'); }],
+    ['➕ Longer',grow(0,.2)],['➖ Shorter',grow(0,-.2)],['⟲ Turn',turnIt(5)],['⟳ Turn',turnIt(-5)],['⬆ Taller',grow(1,.1)],['⬇ Lower',grow(1,-.1)],['↔ Wider',grow(2,.1)],['↔ Thinner',grow(2,-.1)],
+    ['🔁 Type',()=>change(it=>{ const list = ['rwall','hide','furn','wall'], size = dims(it); it.t = list[(list.indexOf(it.t)+1)%list.length]; it.w = size[0]; if(it.t==='rwall'||it.t==='wall'){ delete it.d; it.h = Math.max(size[1],2); } else { it.d = Math.max(size[2],.5); it.h = Math.min(size[1],.75); } if(it.t==='wall') delete it.real; else it.real = true; })],
+    ['🗑 Delete',()=>{ const it = picked; release(it); forget(it); map.items.splice(map.items.indexOf(it),1); picked = null; save(); build(); say('Deleted'); }]]);
+}
 // ----- depth sensing -----
 function readDepth(info){ for(let j=0;j<DH;j++) for(let i=0;i<DW;i++){ let d = 0; try{ d = info.getDepthInMeters((i+.5)/DW,(j+.5)/DH); }catch{} depthData[j*DW+i] = d; } depthTex.needsUpdate = true; }
 function depthScan(info,view){
@@ -264,7 +342,7 @@ function update(dt){
 }
 
 // ---------- shared by every game: textures, pause when inside an object, party, ball games, light wars ----------
-const SOLID = ['rwall','wall','block','table','door','crate','low','pillar'], cache = {};
+const SOLID = ['furn','rwall','wall','block','table','door','crate','low','pillar'], cache = {};
 function texture(t){
   if(cache[t]) return cache[t];
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
@@ -354,7 +432,7 @@ function arena(dt){
 }
 // runs every frame: share position, pause everyone while somebody is inside an object
 function step(dt){
-  const p = player(), now = performance.now(), me = inside(p,SOLID.filter(t=>t!=='rwall'));
+  const p = player(), now = performance.now(), me = inside(p,SOLID.filter(t=>t!=='rwall' && t!=='furn'));
   if(lastPos) vel = p.distanceTo(lastPos)/Math.max(dt,.001)*.4+vel*.6; lastPos = p.clone();
   if(now-sendAt>60){ sendAt = now; send({k:'pos',x:p.x,y:p.y,z:p.z,inside:me}); if(host && GAME==='granny' && mode==='play') send({k:'ghost',x:ghost.position.x,y:ghost.position.y,z:ghost.position.z}); }
   if(friend && now-friend.t>3000) friend = null;
@@ -374,7 +452,7 @@ $('go').onclick = async ()=>{
     const s = await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local-floor','hit-test'],optionalFeatures:['dom-overlay','anchors','depth-sensing'],domOverlay:{root:$('ui')},depthSensing:{usagePreference:['cpu-optimized'],dataFormatPreference:['luminance-alpha','float32']}});
     renderer.xr.setReferenceSpaceType('local-floor'); await renderer.xr.setSession(s);
     const viewer = await s.requestReferenceSpace('viewer'), source = await s.requestHitTestSource({space:viewer});
-    let ticks = 0, scanAt = 0;
+    let ticks = 0, scanAt = 0, detectAt = 0;
     const extra = [];                                       // more rays so scanning covers a wider area
     for(const [x,y] of [[.25,0],[-.25,0],[.5,0],[-.5,0],[0,.35],[0,-.35],[.3,-.5],[-.3,-.5],[0,-.7]]) try{ extra.push(await s.requestHitTestSource({space:viewer,offsetRay:new XRRay({x:0,y:0,z:0},{x,y,z:-1})})); }catch{}
     $('bar').addEventListener('beforexrselect',e=>e.preventDefault()); buttons([]); world.visible = false; mode = 'align'; first = null;
@@ -386,6 +464,9 @@ $('go').onclick = async ()=>{
         world.position.set(first.x,Math.min(first.y,at.y),first.z); world.rotation.y = Math.atan2(-(at.z-first.z),at.x-first.x); world.visible = true; world.updateMatrixWorld(); anchors.clear(); marks.clear(); Object.keys(map.scan||{}).forEach(mark); return build(); }
       if(mode!=='build') return;
       const l = world.worldToLocal(at.clone()), dir = V().setFromMatrixColumn(cam.matrixWorld,2);
+      if(tool==='edit'){
+        if(moving && picked){ moving = false; return change(i=>{ i.x = l.x; i.z = l.z; if(!FLOOR.includes(i.t)) i.y = l.y<.12?0:l.y; }); }
+        return choose(l.x,l.z); }
       const y = FLOOR.includes(tool) || l.y<.12 ? 0 : l.y; let it;
       if(DRAWN.includes(tool)){
         if(!start0){ start0 = l; return say('Now tap the other end'); }
@@ -402,10 +483,11 @@ $('go').onclick = async ()=>{
       const view = pose?.views[0]; let info = null; if(view && frame.getDepthInformation) try{ info = frame.getDepthInformation(view); }catch{}
       depthOk ||= !!info; OCC.uOn.value = info && mode!=='align' && mode!=='scan' ? 1 : 0;
       if(info){ if(++ticks%3===0) readDepth(info); const vp = renderer.xr.getCamera().cameras[0]?.viewport; if(vp) OCC.uView.value.copy(vp); }
-      if(mode!=='align') follow(frame,space);
+      if(mode!=='align' && mode!=='scan') follow(frame,space);
       if(mode==='build'||(mode==='play'&&host)){ const p = player(), c = [p.x,0,p.z]; if(!map.crumbs.some(q=>flat(q,c)<.6)){ map.crumbs.push(c); save(); } }
       if(mode==='scan' && now-scanAt>200){ scanAt = now; if(info) depthScan(info,view);
         for(const src of [source,...extra]){ const h = frame.getHitTestResults(src)[0]?.getPose(space); if(h) learn(new T.Matrix4().fromArray(h.transform.matrix)); } }
+      if(mode==='scan' && now-detectAt>1500){ detectAt = now; anchors.clear(); detect(); draw(); say('Found '+found()+'. Keep looking around.'); }
       marks.visible = mode==='scan'||mode==='build';
       if(mode==='play'||mode==='build') step(dt);
       occlude();
