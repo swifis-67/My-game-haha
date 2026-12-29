@@ -71,13 +71,18 @@ window.startMR = async (shot, onExit) => {
   }
   function exit(){ if(leaving) return; leaving = performance.now(); holo.style.display = 'none';
     root.querySelectorAll('.win,.x').forEach(e=>e.remove()); }
-  function done(){ alive = false; removeEventListener('deviceorientation',turned); stream?.getTracks().forEach(t=>t.stop()); model?.close(); root.remove(); onExit(); }
+  function done(){ alive = false; removeEventListener('deviceorientation',turned); mg.stop(); stream?.getTracks().forEach(t=>t.stop()); model?.close(); root.remove(); onExit(); }
   root.querySelector('.x').onclick = exit;
   const apps = [['▶ YouTube',youtube],
     ...[['🔎 Google','https://www.google.com'],['🌐 Chrome','https://www.google.com/chrome/'],['📸 Instagram','https://www.instagram.com']].map(([n,u])=>
       [n,()=>win(n,`<div style="padding:14px">This site does not allow floating inside games.<br><br><a href="${u}" target="_blank" rel="noopener" style="color:#8cf;font-size:18px">Tap here to open it</a></div>`)]),
     ['✖ Exit',exit]];
-  for(const [name,fn] of apps){ const b = document.createElement('button'); b.textContent = name; b.onclick = ()=>{ menuUntil = 0; holo.style.display = 'none'; fn(); }; holo.appendChild(b); }
+  const setMenu = list => { holo.textContent = ''; list.forEach(([name,fn],n)=>{ const b = document.createElement('button'); b.textContent = name;
+      const a = Math.PI*(1.05+n*(list.length>1?.9/(list.length-1):0)); b.style.left = W/2+Math.cos(a)*Math.min(W*.4,240)+'px'; b.style.top = H*.62+Math.sin(a)*Math.min(H*.3,200)+'px';
+      b.onclick = ()=>{ menuUntil = performance.now()+4000; fn(); }; holo.appendChild(b); }); };
+  const appMenu = () => setMenu([['🎮 Games',()=>mg.games()],...apps]);
+  const mg = MRGames({root,W,H,video,setMenu,appMenu,dir:()=>dir});
+  appMenu();
   // camera and hand tracking load while the animation plays
   (async()=>{
     try{
@@ -106,9 +111,11 @@ window.startMR = async (shot, onExit) => {
     if(now>menuUntil) holo.style.display = 'none';
     if(model && video.videoWidth && now-last>50){ last = now; hands = model.detectForVideo(video,performance.now()).landmarks; }
     const sc = Math.max(W/video.videoWidth,H/video.videoHeight), ox = (W-video.videoWidth*sc)/2, oy = (H-video.videoHeight*sc)/2;
+    const seen = [];
     for(let i=0;i<2;i++){
       const lm = hands[i]; if(!lm){ grab[i] = null; pinched[i] = false; continue; }
       const p = lm.map(q=>[ox+q.x*video.videoWidth*sc, oy+q.y*video.videoHeight*sc]);
+      seen.push(p);
       g.strokeStyle = '#6ff'; g.lineWidth = 3; g.fillStyle = '#fff';
       for(const b of bones){ g.beginPath(); b.forEach((j,n)=>n?g.lineTo(...p[j]):g.moveTo(...p[j])); g.stroke(); }
       for(const q of p){ g.beginPath(); g.arc(...q,4,0,7); g.fill(); }
@@ -117,8 +124,7 @@ window.startMR = async (shot, onExit) => {
       const d = j => Math.hypot(p[j][0]-p[0][0],p[j][1]-p[0][1]);
       if(!down && gap>size*.6 && [8,12,16,20].every(j=>d(j)>d(j-2)*1.25) && (now>menuUntil || holo.hand===i)){
         holo.hand = i; holo.style.display = 'block'; menuUntil = now+3000;          // stays 3s so you can pinch an icon
-        if(!holo.open || now-holo.open>400){ [...holo.children].forEach((b,n)=>{ const a = Math.PI*(1.08+n*.21), rad = Math.max(130,size*1.6);
-            b.style.left = Math.max(40,Math.min(W-40,p[9][0]+Math.cos(a)*rad))+'px'; b.style.top = Math.max(40,Math.min(H-40,p[9][1]+Math.sin(a)*rad))+'px'; }); holo.open = now; }
+
         g.strokeStyle = '#3ff8'; g.beginPath(); g.arc(p[9][0],p[9][1],size*.7,0,7); g.stroke();
       }
       if(down && !pinched[i]){                                  // new pinch: press a button or grab a window
@@ -129,5 +135,6 @@ window.startMR = async (shot, onExit) => {
       if(down && grab[i]){ grab[i].w.style.left = x-grab[i].dx+'px'; grab[i].w.style.top = y-grab[i].dy+'px'; } else grab[i] = null;
       pinched[i] = down;
     }
+    mg.frame(g,seen,q=>[ox+q.x*video.videoWidth*sc, oy+q.y*video.videoHeight*sc],now);
   })(0);
 };
