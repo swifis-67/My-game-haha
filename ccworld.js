@@ -219,7 +219,7 @@ c.offsetHSL(0,0,(Math.sin(x*0.013)*Math.cos(z*0.017))*0.04); col.push(c.r,c.g,c.
     // real 3D cabin, so looking sideways, back or down never shows open air
     const box=new THREE.BoxGeometry(1,1,1), paint=std({color:c.paint.color.getHex(),roughness:0.35,metalness:0.5}), dark=std({color:0x1b1d22,roughness:0.8}), leather=std({color:0x7a3b22,roughness:0.6}), red=flatM({color:0xff2a14});
     const B=(m,x,y,z,w,h,d,p=g)=>mesh(box,m,x,y,z,w,h,d,p);
-    B(dark,0,-1.12,0.35,2.6,0.08,2.6); B(dark,0,0.62,0.45,2.6,0.07,2.3);                      // floor, roof
+    B(dark,0,-1.15,-0.1,2.7,0.1,3.7); B(dark,0,-1.4,-0.85,2.7,1.3,0.06);      // closed floor and footwell B(dark,0,0.62,0.45,2.6,0.07,2.3);                      // floor, roof
     B(dark,0,-0.75,-0.95,2.6,0.75,0.08);                                                     // firewall under dash
     for(const x of [-1.29,1.29]){ B(dark,x,-0.72,0.35,0.08,0.75,2.6); B(paint,x*1.04,-0.72,0.35,0.05,0.75,2.7); B(red,x*0.955,-0.4,0.35,0.01,0.025,2.4);
       for(const z of [-0.85,0.45,1.65]) B(dark,x,0.14,z,0.08,0.98,0.11); B(dark,x,0.55,0.35,0.08,0.1,2.6); }
@@ -250,7 +250,7 @@ c.offsetHSL(0,0,(Math.sin(x*0.013)*Math.cos(z*0.017))*0.04); col.push(c.r,c.g,c.
   soft.style.maskImage=soft.style.webkitMaskImage='radial-gradient(ellipse at 50% 60%,transparent 35%,#000 85%)'; rush.width=480; rush.height=200;
   function speed(dt){ const k=clamp((Math.abs(cars.v)-12)/38,0,1), show=k>0&&!cars.chase;
     soft.style.display=rush.style.display=show?'block':'none'; soft.style.backdropFilter=soft.style.webkitBackdropFilter=`blur(${(k*5).toFixed(1)}px)`;
-    const fov=75+k*22; if(Math.abs(camera.fov-fov)>0.1){ camera.fov+=(fov-camera.fov)*Math.min(1,dt*4); camera.updateProjectionMatrix(); }
+    const fov=75+(cars.chase?k*22:k*6); if(Math.abs(camera.fov-fov)>0.1){ camera.fov+=(fov-camera.fov)*Math.min(1,dt*4); camera.updateProjectionMatrix(); }
     cars.cab.g.position.y+=(Math.random()-0.5)*0.006*k;
     const g=rush.getContext('2d'); g.clearRect(0,0,480,200); g.strokeStyle=`rgba(255,255,255,${k*0.45})`; g.lineWidth=1.5;
     for(let i=0;i<k*40;i++){ const a=Math.random()*6.283, r=150+Math.random()*120, l=r+20+k*60; g.beginPath(); g.moveTo(240+Math.cos(a)*r,115+Math.sin(a)*r*0.6); g.lineTo(240+Math.cos(a)*l,115+Math.sin(a)*l*0.6); g.stroke(); } }
