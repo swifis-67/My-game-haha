@@ -3725,7 +3725,7 @@ const cars = {sport:true,drive:true,scene:null,solids:[],ladders:[],pick:0,paint
   }
 };
 
-window.ccWorld?.(cars,{THREE,pos,camera:cam,ccHeight,ccCar,paints:CC_PAINTS,sfx,remote:()=>remoteState,online:()=>!!(roomConn?.open&&remoteState&&remoteState.place==='mode'&&remoteState.game===game)});
+window.ccWorld?.(cars,{THREE,renderer,pos,camera:cam,ccHeight,ccCar,paints:CC_PAINTS,sfx,remote:()=>remoteState,online:()=>!!(roomConn?.open&&remoteState&&remoteState.place==='mode'&&remoteState.game===game)});
 // =====================================================================
 // MORE GAMES: 18 extra games in three new rooms (everything above is unchanged)
 // Play with a finger (tap / drag), a hand (move to aim, pinch to click) or the joystick.
