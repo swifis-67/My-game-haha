@@ -1146,7 +1146,8 @@ function arrive(where,reset){
   $('exit').textContent = where==='game'||where==='mode'?'Game lobby':'Main lobby';
   $('abilities').textContent = '';
   if(reset){ vel.set(0,0,0); yaw = pitch = 0; needCentre = true; hands.forEach(h=>h.aim.set(0,0)); }
-  if(where==='hub'||where==='room') button('👆 Click',()=>{ hands[1].aim.set(0,0); tap(hands[1].aim); });
+  if(where==='hub'||where==='room') { button('👆 Click',()=>{ hands[1].aim.set(0,0); tap(hands[1].aim); });
+    button('📱 Phone',()=>openPhone()); button('🎙 Voice',()=>toggleMic()); button('⛶ Full screen',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()); }
 }
 function button(text,down,up=()=>{}){
   const b = document.createElement('button'); b.textContent = text; $('abilities').append(b); hold(b,down,up); return b;
