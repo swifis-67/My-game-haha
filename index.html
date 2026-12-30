@@ -1224,7 +1224,7 @@ const NEW_ROOMS = {
   quest:{name:'CREATURE QUEST',icon:'🔮',color:'#e67e22',games:[['quest','▶ START ADVENTURE','#27ae60']]},
   lights:{name:'LIGHT WARS',icon:'🔫',color:'#1b3a8a',games:[['lights','▶ ENTER ARENA','#27ae60']]},
   cars:{name:'CAR CITY',icon:'🏎️',color:'#c2185b',games:[['cars','▶ DRIVE','#27ae60']]},
-  sports:{name:'BODY SPORTS',icon:'🥊',color:'#8e24aa',games:[['boxing','🥊 BOXING','#c0392b'],['tennis','🎾 TENNIS','#2e7d32'],['keeper','🧤 GOALKEEPER','#1565c0'],['fruit','🍉 FRUIT CHOP','#ef6c00'],['dodge','🏃 DODGE RUN','#00838f'],['striker','⚽ PENALTY KICK','#5e35b1'],['posedodge','🤸 POSE DODGE','#ad1457']]}
+  sports:{name:'BODY SPORTS',icon:'🥊',color:'#8e24aa',games:[['dub','🎙 DUB STAGE','#9b1b25'],['boxing','🥊 BOXING','#c0392b'],['tennis','🎾 TENNIS','#2e7d32'],['keeper','🧤 GOALKEEPER','#1565c0'],['fruit','🍉 FRUIT CHOP','#ef6c00'],['dodge','🏃 DODGE RUN','#00838f'],['striker','⚽ PENALTY KICK','#5e35b1'],['posedodge','🤸 POSE DODGE','#ad1457']]}
 };
 
 // ---------- sound (made in code, no sound files) ----------
@@ -4556,7 +4556,7 @@ function enterModeRoom(id,stay){
   board([def.icon+' '+def.name],def.color,8,1.8,0,7,-8);
   const pages = Math.ceil(def.games.length/6); def.page = (def.page||0)%pages;
   const list = def.games.slice(def.page*6,def.page*6+6), cols = Math.min(3,list.length), two = list.length>3;
-  list.forEach(([m,label,color],i)=>board([label],color,3.8,two?2:2.4,(i%3-(cols-1)/2)*4.3,two?(i<3?3.9:1.6):2.6,-4,()=>{ lightsGame.gunArena = false; teleport(); playMode(m); }));
+  list.forEach(([m,label,color],i)=>board([label],color,3.8,two?2:2.4,(i%3-(cols-1)/2)*4.3,two?(i<3?3.9:1.6):2.6,-4,()=>{ if(m==='dub') return void(location.href='dub.html'+(roomCode?'?code='+roomCode:'')); lightsGame.gunArena = false; teleport(); playMode(m); }));
   if(pages>1) board(['MORE GAMES ▶','page '+(def.page+1)+' of '+pages],'#f39c12',3.6,1.8,9,2.6,-4,()=>{ def.page++; sfx('click'); enterModeRoom(id,true); });
   if(id==='sports'||id==='football') board(['BOTS: '+(botsOn?'ON ✔':'OFF')],botsOn?'#00875a':'#7f8c8d',3.4,.9,0,5.45,-4,()=>{ botsOn = !botsOn; sfx('click'); enterModeRoom(id,true); });
   board(['◀ MAIN LOBBY'],'#636e72',3.6,1.2,def.games.length>3?-9:-7,5,-4,()=>{ teleport(); enterHub(); });

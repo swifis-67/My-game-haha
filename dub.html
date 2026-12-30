@@ -1,0 +1,107 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dub Stage</title><style>
+body{margin:0;background:#000;color:#fff;font:16px system-ui;overflow:hidden}canvas{position:fixed;inset:0}
+#top{position:fixed;top:10px;left:10px;right:10px;text-align:center;z-index:2}#line{font-size:21px;font-weight:700;color:#ffe2a0;margin:6px}
+#ui{position:fixed;bottom:12px;left:8px;right:8px;text-align:center;z-index:2}
+button,input{font:600 16px system-ui;border:0;border-radius:10px;padding:12px 16px;margin:4px}button{background:#9b1b25;color:#fff}input{width:120px}
+</style></head><body><div id="top"><div id="info"></div><div id="line"></div></div><div id="ui"></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+// ---- 600+ lines: opener + threat + finisher, plus short shouts ----
+const A=['Listen carefully.','You fool!','So, you finally came.','I will say this only once.','How dare you!','Heh... interesting.','Wait, senpai!','Impossible!','Bro, be honest.','Enough talking!'];
+const B=['You ate my last samosa,','My power level just doubled,','I have trained for a thousand years,','You hurt my friends,','The group chat has seen everything,','This is not even my final form,','You left me on seen,','I am the one who will save this village,','Mom found the report card,','Your WiFi password belongs to me,'];
+const C=['and now you will pay!','so run while you still can.','but I will never give up!','nani?!','and that is why we fight!','emotional damage!'];
+const LINES=['KA... ME... HA... ME... HAAAAA!','BANKAIIII!','Omae wa mou shindeiru. NANI?!','Shadow clone jutsu!','GOOOOMU GOMU NOOOO PISTOL!'];
+for(const a of A)for(const b of B)for(const c of C)LINES.push(`${a} ${b} ${c}`);
+// ---- stage ----
+const R=new THREE.WebGLRenderer({antialias:true});R.shadowMap.enabled=true;R.toneMapping=THREE.ACESFilmicToneMapping;document.body.prepend(R.domElement);
+const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(55,1,.1,100);S.add(new THREE.AmbientLight(0xffffff,.03));
+const resize=()=>{R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,1.5));cam.aspect=innerWidth/innerHeight;cam.position.set(0,3.6,cam.aspect<1?15:10);cam.lookAt(0,2,0);cam.updateProjectionMatrix();};addEventListener('resize',resize);resize();
+const add=(g,c,x,y,z,o={})=>{const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:c,roughness:.7,...o}));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;S.add(m);return m;};
+for(let i=0;i<20;i++)add(new THREE.BoxGeometry(.7,1,7),i%2?0x5a3519:0x4a2a12,-6.65+i*.7,-.5,0,{roughness:.4});
+const cur=new THREE.PlaneGeometry(16,9,160,1),p=cur.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,Math.sin(p.getX(i)*6)*.25);cur.computeVertexNormals();add(cur,0x8c0a14,0,4,-3.6);
+for(let i=0;i<14;i++)add(new THREE.SphereGeometry(.65,12,8),0x7a0812,-6.5+i,6.7,-3);
+const cyl=(a,h,x,y,z)=>add(new THREE.CylinderGeometry(a,a,h),0x888888,x,y,z,{metalness:.9,roughness:.25});
+cyl(.4,.08,0,.04,2.4);cyl(.035,1.5,0,.8,2.4);add(new THREE.SphereGeometry(.14,16,12),0x333333,0,1.6,2.4,{metalness:1,roughness:.3});
+const spot=(x,c,i,a)=>{const l=new THREE.SpotLight(c,i,30,a,.5,1);l.position.set(x,8,4);l.target.position.set(x*.3,0,0);l.castShadow=true;S.add(l,l.target);return l;};
+spot(-5,0xffd9a0,45,.45);spot(5,0xa0b8ff,45,.45);const star=spot(0,0xffffff,0,.2);star.target.position.set(0,1,1.6);
+let actors={};
+function actor(id,name,i,n){const g=new THREE.Group(),col=new THREE.Color().setHSL(i*.17%1,.7,.5);
+ const b=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.7,4,12),new THREE.MeshStandardMaterial({color:col}));b.position.y=.7;
+ const h=new THREE.Mesh(new THREE.SphereGeometry(.27,16,12),new THREE.MeshStandardMaterial({color:0xe0ac80}));h.position.y=1.57;b.castShadow=h.castShadow=true;
+ const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='bold 34px system-ui';x.textAlign='center';x.fillStyle='#fff';x.fillText(name,128,44);
+ const t=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));t.scale.set(1.6,.4,1);t.position.y=2.15;
+ g.add(b,h,t);g.userData.home=new THREE.Vector3((i-(n-1)/2)*Math.min(1.5,7/n),0,-1.5);g.position.copy(g.userData.home);S.add(g);actors[id]=g;}
+function setActors(list){Object.values(actors).forEach(g=>S.remove(g));actors={};list.forEach((q,i)=>actor(q.id,q.name,i,list.length));}
+function toMic(id){for(const k in actors)actors[k].position.copy(actors[k].userData.home);star.intensity=0;const g=actors[id];if(g){g.position.set(0,0,1.7);star.intensity=140;}}
+// ---- ui ----
+const $=i=>document.getElementById(i),info=t=>$('info').textContent=t,show=t=>$('line').textContent=t;
+function btns(...l){$('ui').innerHTML='';for(const [t,f] of l){const b=document.createElement('button');b.textContent=t;b.onclick=f;$('ui').append(b);}}
+// ---- audio ----
+let ac,mic,rec,clip=null,heard='',talk=false,player;
+async function init(){ac||=new AudioContext();await ac.resume();mic||=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});}
+const voice=on=>{talk=on;for(const k in peers)peers[k].send.enabled=on;for(const k in peers)if(peers[k].el)peers[k].el.muted=!on;};
+function record(sec,done){const m=mic.clone();m.getAudioTracks()[0].enabled=true;const parts=[],r=rec=new MediaRecorder(m,{audioBitsPerSecond:24000}),t0=Date.now();
+ heard='';let sr;const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(SR){try{sr=new SR();sr.lang='en-IN';sr.continuous=true;sr.onresult=e=>heard=[...e.results].map(x=>x[0].transcript).join(' ');sr.start();}catch(e){}}
+ r.ondataavailable=e=>parts.push(e.data);r.onstop=async()=>{clearTimeout(to);sr?.stop();m.getTracks().forEach(t=>t.stop());await new Promise(f=>setTimeout(f,600));
+  const blob=new Blob(parts,{type:r.mimeType});clip={blob,dur:Math.min(sec,(Date.now()-t0)/1000)};clip.score=await score(blob,clip.dur);done();};
+ r.start();const to=setTimeout(()=>r.state!=='inactive'&&r.stop(),sec*1000);}
+const stop=()=>rec&&rec.state!=='inactive'&&rec.stop();
+async function score(blob,dur){const d=(await ac.decodeAudioData(await blob.arrayBuffer())).getChannelData(0);let sum=0;for(const v of d)sum+=v*v;
+ const loud=Math.min(1,Math.sqrt(sum/d.length)/.12),words=s=>s.toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).filter(Boolean),want=words(line),got=words(heard);
+ const want_s=Math.max(2,want.length*.42),pace=Math.max(0,1-Math.abs(dur-want_s)/want_s);
+ if(loud<.04)return{v:0,note:'silent'};
+ if(!got.length)return{v:Math.round(100*(.5*pace+.5*loud)),note:'delivery only'};
+ const hit=want.filter(w=>{const i=got.indexOf(w);if(i<0)return false;got.splice(i,1);return true;}).length/want.length;
+ return{v:Math.round(100*(.6*hit+.2*pace+.2*loud)),note:'words + delivery'};}
+async function play(blob){player?.stop();const s=player=ac.createBufferSource();s.buffer=await ac.decodeAudioData(await blob.arrayBuffer());s.connect(ac.destination);s.start();return new Promise(f=>s.onended=f);}
+// ---- solo practice ----
+let line='',timer;
+const pick=()=>LINES[Math.random()*LINES.length|0];
+function solo(){line=pick();clip=null;setActors([{id:'me',name:'You'}]);toMic('me');info('Solo practice');show(line);soloBtns();}
+function soloBtns(){btns(['🎙 Record',()=>{btns(['⏹ Stop',stop]);record(20,()=>{info(`Accuracy ${clip.score.v}% (${clip.score.note})`);soloBtns();});}],...(clip?[['▶ Play',()=>play(clip.blob)]]:[]),['Next line',solo],['Back',menu]);}
+// ---- party ----
+let ws,me,list=[],peers={},clips={},order=[],parts={},phase='menu';
+const tx=o=>ws?.readyState===1&&ws.send(JSON.stringify({k:'dub',...o}));
+const isHost=()=>list[0]?.id===me;
+function peer(id){if(peers[id])return peers[id];const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});const send=mic.getAudioTracks()[0].clone();send.enabled=talk;pc.addTrack(send,new MediaStream([send]));
+ const o=peers[id]={pc,send,q:Promise.resolve()};pc.onicecandidate=e=>e.candidate&&tx({t:'sig',to:id,ice:e.candidate});pc.ontrack=e=>{o.el=new Audio();o.el.srcObject=e.streams[0];o.el.muted=!talk;o.el.play().catch(()=>{});};return o;}
+function signal(d){const o=peer(d.from),pc=o.pc;o.q=o.q.then(async()=>{if(d.sdp){await pc.setRemoteDescription(d.sdp);if(d.sdp.type==='offer'){await pc.setLocalDescription();tx({t:'sig',to:d.from,sdp:pc.localDescription});}}else await pc.addIceCandidate(d.ice);}).catch(()=>{});}
+function lobby(){phase='lobby';clearInterval(timer);toMic();voice(true);setActors(list);show('');info(`Room ${code} • ${list.length} on stage • voice on`);
+ btns(...(isHost()?[[list.length>1?'▶ Start':'Waiting for friends…',()=>list.length>1&&all({t:'round',line:pick(),order:list.map(q=>q.id)})]]:[]),['Leave',()=>location.reload()]);if(!isHost())show('Waiting for the host to start');}
+const all=o=>{tx(o);got({...o,from:me});};
+function got(d){
+ if(d.t==='welcome'){me=d.id;return;}
+ if(d.t==='roster'){const oldHost=list[0]?.id,first=!list.length,old=list.map(q=>q.id);list=d.list;
+  if(first)list.filter(q=>q.id!==me).forEach(async q=>{const o=peer(q.id);await o.pc.setLocalDescription();tx({t:'sig',to:q.id,sdp:o.pc.localDescription});});
+  old.filter(i=>!list.some(q=>q.id===i)).forEach(i=>{peers[i]?.pc.close();delete peers[i];});
+  if(phase==='lobby'||phase==='menu'||phase==='end'||(oldHost&&oldHost!==list[0].id))lobby();else check();return;}
+ if(d.t==='sig')return signal(d);
+ if(d.t==='round'){phase='dub';line=d.line;order=d.order;clips={};parts={};clip=null;voice(false);toMic();setActors(list.filter(q=>order.includes(q.id)));show(line);if(order.includes(me))practice();else{info('Round running, you join next one');btns();}}
+ if(d.t==='clip'){const k=d.from;(parts[k]||=[])[d.i]=d.data;if(parts[k].filter(Boolean).length===d.n)fetch(parts[k].join('')).then(r=>r.blob()).then(blob=>{clips[k]={blob,dur:d.dur,score:d.score};check();});}
+ if(d.t==='turn')turn(d.id);
+ if(d.t==='react'){const e=document.createElement('div');e.textContent=d.e;e.style.cssText=`position:fixed;font-size:46px;bottom:25%;left:${10+Math.random()*75}%;transition:2s;z-index:3`;document.body.append(e);requestAnimationFrame(()=>requestAnimationFrame(()=>{e.style.bottom='75%';e.style.opacity=0;}));setTimeout(()=>e.remove(),2100);}
+ if(d.t==='end')results();
+}
+function practice(){info('Practice as many times as you like');btns(['🎙 Practice',()=>{btns(['⏹ Stop',stop]);record(20,()=>{practice();info(`Practice: ${clip.score.v}%`);});}],...(clip?[['▶ Hear it',()=>play(clip.blob)]]:[]),['✅ Final dub (20s)',final]);}
+function final(){clip=null;let left=20,sent=false;clearInterval(timer);
+ const submit=()=>send();
+ const take=()=>{btns(['⏹ Stop',stop]);record(left,()=>{if(left<=0)return send();btns(['▶ Hear',()=>play(clip.blob)],['🔁 Redo',take],['📤 Submit',submit]);});};
+ const send=()=>{if(sent)return;sent=true;clearInterval(timer);btns();info('Submitted. Waiting for others…');const f=new FileReader();f.onload=()=>{const s=f.result,n=Math.ceil(s.length/30000);for(let i=0;i<n;i++)all({t:'clip',i,n,data:s.slice(i*30000,(i+1)*30000),dur:clip.dur,score:clip.score});};f.readAsDataURL(clip.blob);};
+ timer=setInterval(()=>{left--;info(`Final dub: ${left}s`);if(left<=0){clearInterval(timer);if(rec.state!=='inactive')stop();else if(clip)send();}},1000);take();}
+let turns=null;
+function check(){if(phase!=='dub'||!isHost())return;const need=order.filter(i=>list.some(q=>q.id===i));if(need.every(i=>clips[i])){turns=[...need];phase='show';all({t:'turn',id:turns.shift()});}}
+async function turn(id){phase='show';clearInterval(timer);voice(false);toMic(id);const who=list.find(q=>q.id===id)?.name||'Player',c=clips[id];btns();if(!c)return next();
+ info(`🎤 ${who}`);await play(c.blob);info(`${who}: ${c.score.v}% (${c.score.note}) • react and talk!`);voice(true);
+ btns(...['😂','🔥','👏','😱','💀'].map(e=>[e,()=>all({t:'react',e})]));setTimeout(next,5000);}
+function next(){if(!isHost())return;const id=turns?.shift();if(id!==undefined)all({t:'turn',id});else all({t:'end'});}
+function results(){phase='end';voice(true);toMic();show(order.filter(i=>clips[i]).sort((a,b)=>clips[b].score.v-clips[a].score.v).map((i,n)=>`${n+1}. ${list.find(q=>q.id===i)?.name||'Player'} ${clips[i].score.v}%`).join('  |  '));info('Round results');
+ btns(...(isHost()?[['Next round',()=>all({t:'round',line:pick(),order:list.map(q=>q.id)})]]:[]),['Leave',()=>location.reload()]);}
+let code='';
+function join(){code=$('code').value.trim();const name=$('name').value.trim().slice(0,12)||'Player';if(!/^\d{6}$/.test(code))return info('Enter a 6 digit code');
+ init().then(()=>{ws=new WebSocket(location.origin.replace('http','ws'));ws.onopen=()=>tx({t:'join',code,name});ws.onmessage=e=>got(JSON.parse(e.data));ws.onclose=()=>{info('Disconnected');btns(['Back',()=>location.reload()]);};}).catch(()=>info('Allow the microphone to play'));}
+function menu(){phase='menu';info('🎙 DUB STAGE');show('');setActors([]);toMic();
+ btns(['Solo practice',()=>init().then(solo).catch(()=>info('Allow the microphone to play'))],['Play with party friends',()=>{const c=new URLSearchParams(location.search).get('code')||String(100000+Math.random()*900000|0);
+  $('ui').innerHTML=`<input id="name" placeholder="Your name"><input id="code" inputmode="numeric" value="${c.replace(/\D/g,'')}"><div>Friends type the same code</div>`;const b=document.createElement('button');b.textContent='Join stage';b.onclick=join;$('ui').append(b);}],['Back to game',()=>location.href='/']);}
+menu();R.setAnimationLoop(()=>R.render(S,cam));
+</script></body></html>

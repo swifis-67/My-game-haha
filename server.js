@@ -20,6 +20,22 @@ const web = http.createServer((q,r)=>{
 const rooms = new Map(), now = () => performance.now();
 const send = (ws,d) => ws?.readyState===1 && ws.send(JSON.stringify(d));
 const num = v => Number.isFinite(v);
+const dubs = new Map();                    // Dub Stage rooms (up to 8 players)
+let dubId = 0;
+const roster = list => list.forEach(x=>send(x,{k:'dub',t:'roster',list:list.map(p=>({id:p.id,name:p.name}))}));
+function dub(ws,d){
+  if(d.t==='join'){
+    if(ws.dub || !/^\d{6}$/.test(d.code)) return;
+    const list = dubs.get(d.code) || []; if(list.length>=8) return ws.close();
+    ws.dub = d.code; ws.id = ++dubId; ws.name = String(d.name).slice(0,12); list.push(ws); dubs.set(d.code,list);
+    send(ws,{t:'welcome',id:ws.id}); return roster(list);
+  }
+  for(const x of dubs.get(ws.dub)||[]) if(x!==ws && (!d.to || d.to===x.id)) send(x,{...d,from:ws.id});
+}
+function dubLeave(ws){
+  const list = (dubs.get(ws.dub)||[]).filter(x=>x!==ws);
+  if(list.length){ dubs.set(ws.dub,list); roster(list); } else dubs.delete(ws.dub);
+}
 function rewind(h,t){                      // where a player was at server time t
   for(let i=h.length-1;i>0;i--){ const a = h[i-1], b = h[i];
     if(a.st<=t){ const k = Math.min(1,(t-a.st)/(b.st-a.st||1)); return {...b,x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,z:a.z+(b.z-a.z)*k}; } }
@@ -31,6 +47,7 @@ new WebSocketServer({server:web,maxPayload:65536}).on('connection',ws=>{
   ws.on('message',raw=>{
     let d; try{ d = JSON.parse(raw); }catch{ return; }
     if(!d || typeof d!=='object') return;
+    if(d.k==='dub') return dub(ws,d);
     if(d.k==='ping') return send(ws,{k:'pong',c:d.c,s:now()});
     if(d.k==='join'){
       if(room || !/^\d{6}$/.test(d.code)) return;
@@ -64,6 +81,7 @@ new WebSocketServer({server:web,maxPayload:65536}).on('connection',ws=>{
     send(other(),d);
   });
   ws.on('close',()=>{
+    if(ws.dub) return dubLeave(ws);
     if(!room) return; const list = (rooms.get(room)||[]).filter(x=>x!==ws);
     if(list.length){ rooms.set(room,list); send(list[0],{k:'left'}); list[0].hist = []; } else rooms.delete(room);
   });
