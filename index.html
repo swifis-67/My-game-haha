@@ -1082,7 +1082,7 @@ async function setVR(on){
 $('vr').onclick = ()=>setVR(!vr);
 function goBack(){ if(place==='mode' && sub==='hotel') return say('You are in the hotel. Use 📱 for games.'); teleport(); if(place==='mode') enterModeRoom(roomOf(sub)); else if(place==='game') enterRoom(game); else enterHub(); }
 function drawViews(){
-  const sharp = +(Math.min(devicePixelRatio, mocap.on || mode?.sport || mode?.split ? 0.85 : 1.2)*quality).toFixed(2);
+  const sharp = +(Math.min(devicePixelRatio, mode===cars && place==='mode' ? 2.2 : mocap.on || mode?.sport || mode?.split ? 0.85 : 1.2)*quality).toFixed(2);
   if(renderer.getPixelRatio()!==sharp){ renderer.setPixelRatio(sharp); resize(); }
   if(place==='mode' && mode?.split) return duoViews();
   const w = viewWidth(), h = innerHeight, world = worldNow();
