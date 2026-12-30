@@ -189,7 +189,7 @@ c.offsetHSL(0,0,(Math.sin(x*0.013)*Math.cos(z*0.017))*0.04); col.push(c.r,c.g,c.
     // flat cockpit traced from the reference photo (2408x1080, centre 1204,540)
     c.needle.parent.visible=false;
     let n=0; const flatM=o=>new THREE.MeshBasicMaterial({fog:false,side:2,...o});
-    const S=(col,p)=>{ const d=0.9-(n++)*0.0015, k=0.00142*d, sh=new THREE.Shape(p.map(([x,y])=>new THREE.Vector2((x-1204)*k,(540-y)*k)));
+    const S=(col,p)=>{ const d=0.9-(n++)*0.0015, k=0.00142*d, sh=new THREE.Shape(p.map(([x,y])=>new THREE.Vector2((Math.max(150,Math.min(2290,x))-1204)*k,(540-y)*k)));
       return mesh(new THREE.ShapeGeometry(sh),typeof col==='object'?col:flatM({color:col}),0,0,-d,1,1,1,g); };
     const Q=(col,x,y,w,h)=>S(col,[[x,y],[x+w,y],[x+w,y+h],[x,y+h]]);
     const T=(map,x,y,w,h)=>{ const d=0.9-(n++)*0.0015, k=0.00142*d; mesh(new THREE.PlaneGeometry(w*k,h*k),flatM({map}),(x+w/2-1204)*k,(540-y-h/2)*k,-d,1,1,1,g); };
@@ -216,6 +216,22 @@ c.offsetHSL(0,0,(Math.sin(x*0.013)*Math.cos(z*0.017))*0.04); col.push(c.r,c.g,c.
     for(const [x,y] of [[600,1010],[1480,968]]){ S('#787d85',Array.from({length:20},(_,i)=>[x+44*Math.cos(i*.314),y+44*Math.sin(i*.314)])); S('#0a0b0d',Array.from({length:20},(_,i)=>[x+32*Math.cos(i*.314),y+32*Math.sin(i*.314)])); }
     for(let i=0;i<6;i++){ Q('#2a2d33',1900,890+i*30,500,5); Q('#2a2d33',1400,890+i*30,120,5); }
     S('#aeb4bc',[[1520,857],[1868,860],[1965,1200],[1555,1200]]); T(b.t,1540,872,330,300); // map tablet
+    // real 3D cabin, so looking sideways, back or down never shows open air
+    const box=new THREE.BoxGeometry(1,1,1), paint=std({color:c.paint.color.getHex(),roughness:0.35,metalness:0.5}), dark=std({color:0x1b1d22,roughness:0.8}), leather=std({color:0x7a3b22,roughness:0.6}), red=flatM({color:0xff2a14});
+    const B=(m,x,y,z,w,h,d,p=g)=>mesh(box,m,x,y,z,w,h,d,p);
+    B(dark,0,-1.12,0.35,2.6,0.08,2.6); B(dark,0,0.62,0.45,2.6,0.07,2.3);                      // floor, roof
+    B(dark,0,-0.75,-0.95,2.6,0.75,0.08);                                                     // firewall under dash
+    for(const x of [-1.29,1.29]){ B(dark,x,-0.72,0.35,0.08,0.75,2.6); B(paint,x*1.04,-0.72,0.35,0.05,0.75,2.7); B(red,x*0.955,-0.4,0.35,0.01,0.025,2.4);
+      for(const z of [-0.85,0.45,1.65]) B(dark,x,0.14,z,0.08,0.98,0.11); B(dark,x,0.55,0.35,0.08,0.1,2.6); }
+    const glassM=new THREE.MeshStandardMaterial({color:0x99ccee,transparent:true,opacity:0.18,side:2,depthWrite:false});
+    c.glass=B(glassM,-1.29,0.08,-0.2,0.02,0.82,1.2);
+    const seat=(x,z,w)=>{ B(leather,x,-0.82,z,w,0.2,0.55); B(leather,x,-0.48,z+0.33,w,0.62,0.16); B(leather,x,-0.08,z+0.36,w*0.45,0.2,0.12);
+      for(const q of [-1,1]){ B(dark,x+q*(w/2-0.04),-0.45,z+0.25,0.08,0.66,0.2); B(red,x+q*w*0.22,-0.48,z+0.24,0.012,0.55,0.008); } };
+    seat(0,0.28,0.6); seat(0.72,0.28,0.6); seat(-0.55,1.12,0.9); seat(0.55,1.12,0.9);
+    B(dark,0.38,-0.85,0.1,0.14,0.34,1.2);                                                    // centre console
+    B(dark,0,-0.45,1.66,2.6,0.55,0.1); B(leather,0,-0.2,1.6,2.4,0.05,0.25); B(dark,0,0.5,1.68,2.6,0.14,0.08);
+    B(paint,0,-0.42,2.0,2.7,0.12,0.65); B(paint,0,-0.68,2.38,3.0,0.34,0.14);                  // boot and wide bumper
+    for(const x of [-1.1,1.1]) B(red,x,-0.55,2.33,0.32,0.09,0.03);
     dash={a,b,cab:cars.cab,t:0}; }
   function refresh(dt){ if(!dash||dash.cab!==cars.cab) interior(); if((dash.t-=dt)>0) return; dash.t=0.15;
     const {c,t}=dash.a; c.fillStyle='#05080d'; c.fillRect(0,0,384,128); c.textAlign='center'; c.fillStyle='#fff'; c.font='bold 70px sans-serif'; c.fillText(Math.round(Math.abs(cars.v)*4.3),192,80); c.font='20px sans-serif'; c.fillStyle='#8fd8ff'; c.fillText('km/h',192,112); c.font='bold 48px sans-serif'; c.fillText(cars.v<-0.5?'R':cars.gear,330,82); c.fillStyle='#ffb13d'; c.fillText(cars.boostWait>0?'…':'⚡',56,82); t.needsUpdate=true;
