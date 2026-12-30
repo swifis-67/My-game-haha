@@ -63,6 +63,7 @@ body.car-drive #abilities{left:170px;right:8px;top:92px;bottom:auto;justify-cont
 <script src="ccworld.js"></script>
 <script src="mr3d.js"></script>
 <script src="practice.js"></script>
+<script src="mrfootball.js"></script>
 <script src="mrgames.js"></script>
 <script src="mr.js"></script>
 <script type="module">
@@ -1302,7 +1303,7 @@ function makeGait(amp){
 const handGaits = [makeGait(0.07),makeGait(0.07)];
 let handPace = 0, handJumpWait = 0;
 const handTrail = [[],[]];
-const legCam = {ws:null,walk:0,seen:-1e9};
+const legCam = window.legCam = {ws:null,walk:0,seen:-1e9};
 const pace = () => performance.now()-legCam.seen<600 ? legCam.walk : mocap.on ? mocap.walk : handPace;
 $('legsBtn').onclick = ()=>{
   if(legCam.ws){ if(!vr) say('Leg code upar button par hai.'); return; }
@@ -1316,7 +1317,7 @@ $('legsBtn').onclick = ()=>{
       const d = JSON.parse(e.data);
       if(d.k==='ready') label(code+' ✓');
       if(d.k==='left') label(code);
-      if(d.k==='hands') takeHands(d.list); if(d.k==='legs'){ legCam.walk = Math.max(0,Math.min(1.8,Number(d.walk)||0)); legCam.seen = performance.now(); legCam.arms = d.arms; legCam.f = d.f; legCam.feet = d.feet; legCam.el = d.el; legBody(d); if(d.jump) handJump(); }
+      if(d.k==='hands') takeHands(d.list); if(d.k==='legs'){ if(d.pts){ legCam.pts = d.pts; legCam.aspect = d.a; legCam.ptsAt = performance.now(); } legCam.walk = Math.max(0,Math.min(1.8,Number(d.walk)||0)); legCam.seen = performance.now(); legCam.arms = d.arms; legCam.f = d.f; legCam.feet = d.feet; legCam.el = d.el; legBody(d); if(d.jump) handJump(); }
     };
     ws.onclose = ()=>{ label(code+' …'); setTimeout(connect,2000); };
   };

@@ -48,7 +48,7 @@ $('go').onclick = async ()=>{
         hips = hip;
       } else hips = null;
       const walk = seen && now-lastStep<650 ? pace : 0;
-      if(ready) ws.send(JSON.stringify({k:'legs',walk,jump,...(p?{cx:(p[23].x+p[24].x)/2,u:Math.abs(p[11].x-p[12].x)}:{}),...(model.world?poseInfo(model.world):{})}));
+      if(ready) ws.send(JSON.stringify({k:'legs',walk,jump,...(p&&[27,28].some(i=>p[i].visibility>0.4)?{a:+(v.videoWidth/v.videoHeight).toFixed(3),pts:p.slice(23,33).map(q=>[+q.x.toFixed(3),+q.y.toFixed(3),+q.z.toFixed(3)])}:{}),...(p?{cx:(p[23].x+p[24].x)/2,u:Math.abs(p[11].x-p[12].x)}:{}),...(model.world?poseInfo(model.world):{})}));
       say(!ready?'VR phone ka wait...':!seen&&nHands?'Haath dikh rahe hain ✋':!seen?'Hips aur ghutne camera mein dikhao':walk?'Chal rahe ho 🏃':'Ready ✅');
     };
     loop();

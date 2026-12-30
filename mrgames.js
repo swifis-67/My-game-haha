@@ -101,14 +101,14 @@ window.MRGames = ({root,W,H,video,setMenu,appMenu,dir}) => {
   const open = name => { game = name; owner = true; allowed = false; setMenu([]); lobby(); };
   let prac = null, loading = false, extra = [];
   const clearExtra = () => { extra.forEach(b=>b.remove()); extra = []; };
-  async function practice(){
+  async function practice(make=window.MRPractice){
     if(loading||prac) return; loading = true; clearExtra(); setMenu([]); game = stage = null; ball = null; building = false; marks = null; window.mrPlaying = true; window.mrHandGap = 50;
     for(const e of [panel,leave,doneB,tray,serveB,scopeB,shootB]) e.style.display = 'none';
-    try{ prac = await window.MRPractice({root,W,H,video,dir,onExit:()=>{ prac = null; window.mrPlaying = false; window.mrHandGap = 0; if(!gone) appMenu(); }}); if(gone) prac.stop(); }
+    try{ prac = await make({root,W,H,video,dir,onExit:()=>{ prac = null; window.mrPlaying = false; window.mrHandGap = 0; if(!gone) appMenu(); }}); if(gone) prac.stop(); }
     catch{ say('Practice could not load'); window.mrPlaying = false; appMenu(); }
     loading = false;
   }
-  const games = () => setMenu([['🔫 Light Wars',()=>open('war')],['🎾 Tennis',()=>open('tennis')],['🏸 Badminton',()=>open('badminton')],['⚽ Football',()=>open('football')],['🏠 House games',()=>{ setMenu([]); [['👻 Granny','granny'],['🔫 Light Wars','war'],['⚽ Football','football'],['🏸 Badminton','badminton'],['🎾 Tennis','tennis']].forEach(([t,id],i)=>{
+  const games = () => setMenu([['🔫 Light Wars',()=>open('war')],['🎾 Tennis',()=>open('tennis')],['🏸 Badminton',()=>open('badminton')],['⚽ Football',()=>practice(window.MRFootball)],['🕶 AR Game',()=>{ setMenu([]); [['👻 Granny','granny'],['🔫 Light Wars','war'],['🏸 Badminton','badminton'],['🎾 Tennis','tennis']].forEach(([t,id],i)=>{
       const b = pad(t,'left'); extra.push(b); b.style.cssText += `;display:block;width:60%;height:auto;left:20%;border-radius:14px;bottom:${70-i*13}%`; b.onclick = e=>{ if(id==='football'){ clearExtra(); extra = [pad('⚽ Practice mode','left'),pad('🏟 Match','left')];
         extra.forEach((c,n)=>{ c.style.cssText += `;display:block;width:60%;height:auto;left:20%;border-radius:14px;bottom:${45-n*13}%`; }); extra[0].onclick = practice; extra[1].onclick = ()=>location.href = 'horror.html?game=football'; }
         else if(e.isTrusted) location.href = 'horror.html?game='+id; }; }); }],['↩ Apps',appMenu]]);
