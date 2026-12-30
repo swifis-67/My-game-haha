@@ -13,7 +13,7 @@ $('go').onclick = async ()=>{
     navigator.wakeLock?.request('screen').catch(()=>{});
     const {PoseLandmarker,HandLandmarker,FilesetResolver} = await import(V+'/vision_bundle.mjs');
     const files = await FilesetResolver.forVisionTasks(V+'/wasm');
-    const make = delegate => PoseLandmarker.createFromOptions(files,{baseOptions:{delegate,modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'},runningMode:'VIDEO',numPoses:1});
+    const make = delegate => PoseLandmarker.createFromOptions(files,{baseOptions:{delegate,modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:0.3,minPosePresenceConfidence:0.3,minTrackingConfidence:0.3});
     const model = await make('GPU').catch(()=>make('CPU'));
     const makeH = delegate => HandLandmarker.createFromOptions(files,{baseOptions:{delegate,modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:0.4,minTrackingConfidence:0.4});
     const handModel = await makeH('GPU').catch(()=>makeH('CPU'));
@@ -37,7 +37,7 @@ $('go').onclick = async ()=>{
         return;
       }
       const res = model.detectForVideo(v,now), p = res.landmarks[0]; model.world = res.worldLandmarks[0];
-      const seen = p && [23,24,25,26].every(i=>p[i].visibility>0.5);
+      const seen = p && [23,24].some(i=>p[i].visibility>0.25) && [25,26].some(i=>p[i].visibility>0.25);   // side and back views too
       let jump = false;
       if(seen){
         const hip = (p[23].y+p[24].y)/2, leg = Math.max(0.08,(p[25].y+p[26].y)/2-hip);   // hip to knee
@@ -48,7 +48,7 @@ $('go').onclick = async ()=>{
         hips = hip;
       } else hips = null;
       const walk = seen && now-lastStep<650 ? pace : 0;
-      if(ready) ws.send(JSON.stringify({k:'legs',walk,jump,...(p&&[27,28].some(i=>p[i].visibility>0.4)?{a:+(v.videoWidth/v.videoHeight).toFixed(3),pts:p.slice(23,33).map(q=>[+q.x.toFixed(3),+q.y.toFixed(3),+q.z.toFixed(3)])}:{}),...(p?{cx:(p[23].x+p[24].x)/2,u:Math.abs(p[11].x-p[12].x)}:{}),...(model.world?poseInfo(model.world):{})}));
+      if(ready) ws.send(JSON.stringify({k:'legs',walk,jump,...(p&&[27,28].some(i=>p[i].visibility>0.4)?{a:+(v.videoWidth/v.videoHeight).toFixed(3),pts:p.slice(23,33).map(q=>[+q.x.toFixed(3),+q.y.toFixed(3),+q.z.toFixed(3)])}:{}),...(p?{cx:(p[23].x+p[24].x)/2,u:Math.max(Math.abs(p[11].x-p[12].x),Math.abs((p[11].y+p[12].y)-(p[23].y+p[24].y))*0.35)}:{}),...(model.world?poseInfo(model.world):{})}));
       say(!ready?'VR phone ka wait...':!seen&&nHands?'Haath dikh rahe hain ✋':!seen?'Hips aur ghutne camera mein dikhao':walk?'Chal rahe ho 🏃':'Ready ✅');
     };
     loop();

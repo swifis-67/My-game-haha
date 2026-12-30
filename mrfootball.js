@@ -1,15 +1,24 @@
 // MR football: a virtual room held by the gyroscope, blue hologram legs, juggle and kick
 window.MRFootball = async ({root,W,H,video,dir,onExit}) => {
-  const F = W/1.15, EYE = 1.5, R = .11, IDS = [23,24,25,26,27,28,29,30,31,32];
+  const cfg = Object.assign({left:2,right:2,front:3.5,back:1.5,eye:1.5},JSON.parse(localStorage.mrRoom||'{}'));
+  let EYE = cfg.eye;
+  const F = W/1.15, R = .14, IDS = [23,24,25,26,27,28,29,30,31,32];
   const BONES = [[23,24],[23,25],[25,27],[27,29],[29,31],[31,27],[24,26],[26,28],[28,30],[30,32],[32,28]];
-  let yaw0 = null, size = 1, ball, pose, gone = false, poseAt = 0, cam = null, floor = 0, prev = performance.now(), juggle = 0, best = 0, old = {}, hit = 0;
+  let yaw0 = null, ball, pose, gone = false, poseAt = 0, cam = null, floor = 0, prev = performance.now(), juggle = 0, best = 0, old = {}, hit = 0;
   const reset = () => { ball = {x:0,y:R,z:.8,vx:0,vy:0,vz:0}; juggle = 0; };
   reset();
   const ui = document.createElement('div'); ui.style.cssText = 'position:absolute;z-index:40;bottom:10px;left:8px;right:8px;display:flex;gap:8px;justify-content:center';
   root.appendChild(ui);
-  const stop = () => { gone = true; ui.remove(); pose?.close(); };
+  const stop = () => { gone = true; ui.remove(); ed.remove(); pose?.close(); };
   const btn = (t,fn) => { const b = document.createElement('button'); b.textContent = t; b.onclick = fn; ui.appendChild(b); };
-  btn('⚽ Ball',reset); btn('🧭 Front set',()=>yaw0 = null); btn('🏠 Room size',()=>size = size>1.4?.8:size+.35);
+  btn('⚽ Ball',reset); btn('🧭 Front set',()=>yaw0 = null); const ed = document.createElement('div'); ed.style.cssText = 'position:absolute;z-index:41;right:8px;top:90px;width:230px;display:none;background:#000c;padding:8px;border-radius:12px';
+  for(const [k,label,lo,hi] of [['left','Left wall',.5,5],['right','Right wall',.5,5],['front','Saamne wall',1,7],['back','Peeche wall',.5,5],['eye','Floor (neeche/upar)',.8,2.2]]){
+    const row = document.createElement('label'); row.style.cssText = 'display:block;margin:4px 0'; const t = document.createElement('div'), i = document.createElement('input');
+    Object.assign(i,{type:'range',min:lo,max:hi,step:.05,value:cfg[k]}); i.style.width = '100%';
+    const show = ()=>t.textContent = `${label}: ${(+cfg[k]).toFixed(2)} m`;
+    i.oninput = ()=>{ cfg[k] = +i.value; EYE = cfg.eye; localStorage.mrRoom = JSON.stringify(cfg); show(); }; show(); row.append(t,i); ed.appendChild(row); }
+  root.appendChild(ed);
+  btn('🧱 Edit room',()=>ed.style.display = ed.style.display==='none'?'block':'none');
   btn('🦵 Leg phone',()=>document.getElementById('legsBtn').click());
   btn('⬅ Leave',()=>{ stop(); onExit(); });
   (async()=>{ try{
@@ -28,11 +37,11 @@ window.MRFootball = async ({root,W,H,video,dir,onExit}) => {
       if(B[2]<.1){ const k = (A[2]-.1)/(A[2]-B[2]); B = A.map((q,i)=>q+(B[i]-q)*k); }
       g.beginPath(); g.moveTo(...scr(A)); g.lineTo(...scr(B)); g.stroke(); };
     // room
-    const X = 2*size, Z0 = -1.5*size, Z1 = 3.5*size;
+    const XL = -cfg.left, XR = cfg.right, Z0 = -cfg.back, Z1 = cfg.front;
     g.save(); g.lineWidth = 1; g.strokeStyle = '#4cf6';
-    for(let i=0;i<=8;i++){ const x = -X+i*X/4, z = Z0+i*(Z1-Z0)/8; line([x,0,Z0],[x,0,Z1]); line([-X,0,z],[X,0,z]); }
-    g.lineWidth = 2; for(const x of [-X,X]) for(const z of [Z0,Z1]) line([x,0,z],[x,2.4,z]);
-    for(const x of [-X,X]) line([x,2.4,Z0],[x,2.4,Z1]); for(const z of [Z0,Z1]) line([-X,2.4,z],[X,2.4,z]);
+    for(let i=0;i<=8;i++){ const x = XL+i*(XR-XL)/8, z = Z0+i*(Z1-Z0)/8; line([x,0,Z0],[x,0,Z1]); line([XL,0,z],[XR,0,z]); }
+    g.lineWidth = 4; g.strokeStyle = '#6ff'; for(const x of [XL,XR]) for(const z of [Z0,Z1]) line([x,0,z],[x,2.4,z]);
+    for(const x of [XL,XR]) for(const y of [0,2.4]) line([x,y,Z0],[x,y,Z1]); for(const z of [Z0,Z1]) for(const y of [0,2.4]) line([XL,y,z],[XR,y,z]);
 
     // legs: VR camera first, leg phone when the feet are outside its view
     if(pose && t-poseAt>70 && video.videoWidth){ poseAt = t; const l = pose.detectForVideo(video,t).landmarks[0];
@@ -79,12 +88,12 @@ window.MRFootball = async ({root,W,H,video,dir,onExit}) => {
     ball.x += ball.vx*dt; ball.y += ball.vy*dt; ball.z += ball.vz*dt;
     if(ball.y<R){ ball.y = R; if(ball.vy<-.8) juggle = 0; ball.vy = ball.vy<-.4?-ball.vy*.65:0; if(!touching){ const k = Math.exp(-dt*1.2); ball.vx *= k; ball.vz *= k; } }
     if(ball.y>2.4-R){ ball.y = 2.4-R; ball.vy = -Math.abs(ball.vy)*.6; }
-    for(const [k,v,lo,hi] of [['x','vx',-X,X],['z','vz',Z0,Z1]]){ if(ball[k]<lo+R){ ball[k] = lo+R; ball[v] = Math.abs(ball[v])*.8; } if(ball[k]>hi-R){ ball[k] = hi-R; ball[v] = -Math.abs(ball[v])*.8; } }
+    for(const [k,v,lo,hi] of [['x','vx',XL,XR],['z','vz',Z0,Z1]]){ if(ball[k]<lo+R){ ball[k] = lo+R; ball[v] = Math.abs(ball[v])*.8; } if(ball[k]>hi-R){ ball[k] = hi-R; ball[v] = -Math.abs(ball[v])*.8; } }
     best = Math.max(best,juggle);
     const sh = view([ball.x,0,ball.z]), bv = view([ball.x,ball.y,ball.z]);
     if(sh[2]>.15){ const [x,y] = scr(sh), r = F*R/sh[2]; g.fillStyle = '#0007'; g.beginPath(); g.ellipse(x,y,r,r*.35,0,0,7); g.fill(); }
-    if(bv[2]>.15){ const [x,y] = scr(bv), r = F*R/bv[2], gr = g.createRadialGradient(x-r*.35,y-r*.35,r*.1,x,y,r); gr.addColorStop(0,'#fff'); gr.addColorStop(1,'#99a');
-      g.fillStyle = gr; g.beginPath(); g.arc(x,y,r,0,7); g.fill(); g.fillStyle = '#111';
+    if(bv[2]>.15){ const [x,y] = scr(bv), r = F*R/bv[2], gr = g.createRadialGradient(x-r*.35,y-r*.35,r*.1,x,y,r); gr.addColorStop(0,'#fff'); gr.addColorStop(.35,'#ffd21f'); gr.addColorStop(1,'#ff6a00');
+      g.fillStyle = gr; g.beginPath(); g.arc(x,y,r,0,7); g.fill(); g.lineWidth = 4; g.strokeStyle = '#000'; g.stroke(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.beginPath(); g.arc(x,y,r+4,0,7); g.stroke(); g.fillStyle = '#111';
       for(let i=0;i<6;i++){ const a = i*1.256+ball.x*9+ball.z*9, k = i<5?.68:0; g.beginPath(); g.arc(x+Math.cos(a)*r*k,y+Math.sin(a)*r*k,r*.2,0,7); g.fill(); } }
     g.fillStyle = '#fff'; g.font = 'bold 16px sans-serif'; g.textAlign = 'center';
     g.fillText(`⚽ Juggle ${juggle}  Best ${best}  |  ${source||'Pair dikhao'}`,W/2,46);
