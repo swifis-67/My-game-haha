@@ -161,6 +161,9 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
   function merge(list){ const p=[],u=[],n=[]; for(const g0 of list){ const g=g0.index?g0.toNonIndexed():g0; p.push(...g.attributes.position.array); u.push(...g.attributes.uv.array); n.push(...g.attributes.normal.array); }
     const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2)); g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3)); return g; }
   const card=(w,h,x,y,z,ry,rx=0)=>{ const g=new THREE.PlaneGeometry(w,h).rotateX(rx).rotateY(ry).translate(x,y,z), n=g.attributes.normal; for(let i=0;i<n.count;i++) n.setXYZ(i,x*0.15,1,z*0.15); return g; };
+  function birch(seed){ const R=rng(SEED+seed), wood=[new THREE.CylinderGeometry(0.1,0.24,10,5,1,true).translate(0,5,0)], leaves=[];
+    for(let k=0;k<6;k++){ const a=k*1.3+R(), r=k?1.2:0, x=Math.cos(a)*r, z=Math.sin(a)*r, y=7+k*0.8, s=2.6+R(); leaves.push(card(s,s,x,y,z,R()*3),card(s,s,x,y,z,R()*3+1.57)); }
+    return {wood:merge(wood),leaves:merge(leaves)}; }
   function tree(pine,seed){ const R=rng(SEED+seed), wood=[new THREE.CylinderGeometry(0.18,0.45,pine?11:6.5,6,1,true).translate(0,pine?5.5:3.25,0)], leaves=[];
     if(pine){ for(let t=0;t<5;t++){ const y=3.5+t*2, s=6.2-t*0.95; for(let k=0;k<2;k++) leaves.push(card(s,3.4,0,y+0.8,0,k*1.57+t*0.7+R())); leaves.push(card(s*0.9,s*0.9,0,y,0,R()*3,-1.45)); } }
     else { for(let k=0;k<4;k++){ const a=k*1.57+R(), g=new THREE.CylinderGeometry(0.07,0.17,3.4,4,1,true).translate(0,1.7,0).rotateZ(0.75).rotateY(a).translate(0,4.2+R(),0); wood.push(g); }
@@ -188,6 +191,13 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
   const O=new THREE.Object3D();
   const withStyle=(geo,list)=>{ geo.setAttribute('style',new THREE.InstancedBufferAttribute(new Float32Array(list.map(L=>L.style)),1)); return geo; };
   const setB=(L,o)=>{ o.position.set(L.x,L.y+L.h/2,L.z); o.scale.set(L.w,L.h,L.d); o.rotation.y=L.a; };
+  // ---------- forests: one density rule for trees and ground, so woods also read from far away ----------
+  const MOOD={fog:0xd9b99a,near:140,far:1100,sky:'#47618f',sun:0xffc58a};   // golden-hour road trip; tune here
+  const woods=(x,z)=>clamp(0.6+fbm2(x/340,z/340,2)*1.6,0.08,0.95);          // low values are clearings
+  const FLOOR=new THREE.Color('#2c4420'), LITTER=new THREE.Color('#6b5a2c');
+  const TINTS=[[1,1,1],[0.8,0.95,0.82],[1.18,1.08,0.7],[1.4,0.88,0.5]].map(c=>new THREE.Color().setRGB(...c));
+  const tintOf=(x,z)=>{ const n=fbm2(x/210+31,z/210,2); return TINTS[n>0.22?3:n>0.08?2:(Math.abs(Math.floor(x*7+z*13))%2)]; };   // autumn comes in patches
+  const tint=(im,list)=>{ if(!im) return; list.forEach((q,k)=>im.setColorAt(k,tintOf(q[0],q[2]))); };
   // ---------- terrain: 1 km chunks with two levels of detail ----------
   const CH=1024, chunks=[];
   const col=new THREE.Color(), PAL={s:'#e8eef3',d:'#c4935a',b:'#dcc494',f:'#46702c',u:'#8c897f',w:'#31566a'}, ROCK=new THREE.Color('#6f675e'), SNOW=new THREE.Color('#f4f7fa'), MESA=new THREE.Color('#9a6238');
@@ -198,6 +208,7 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
       col.set(zn==='city'||zn==='ind'?(code==='w'?PAL.w:PAL.u):PAL[code]);
       if(code!=='w'){ const rock=clamp((slope-0.34)*3,0,1); col.lerp(code==='d'?MESA:ROCK,rock); if(rock>0.1) col.offsetHSL(0,0,Math.sin(h*0.17+fbm2(x/90,z/90,2)*5)*0.055*rock);
         if(zn==='snow') col.lerp(SNOW,clamp((h+fbm2(x/240,z/240,2)*50-190)/60,0,1)*(1-rock*0.55)); }
+      if(code==='f'&&zn==='forest'){ col.lerp(FLOOR,woods(x,z)*0.75); col.lerp(LITTER,clamp(fbm2(x/210+31,z/210,2)*2.5,0,0.5)); }
       col.offsetHSL(0,0,fbm2(x/130,z/130,2)*0.07); c.push(col.r,col.g,col.b); }
     const w=n+3; for(let j=0;j<n+2;j++) for(let i=0;i<n+2;i++){ const a=j*w+i; ix.push(a,a+w,a+1,a+1,a+w,a+w+1); }
     const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(v,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(c,3)); g.setIndex(ix); g.computeVertexNormals();
@@ -230,7 +241,9 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
     const road=t=>new THREE.MeshLambertMaterial({map:roadTex(t),side:2,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
     M={ ground:new THREE.MeshLambertMaterial({vertexColors:true}), road:{h:road('h'),r:road('r'),t:road('r'),s:road('s'),walk:new THREE.MeshLambertMaterial({map:paveTex,side:2}),d:new THREE.MeshLambertMaterial({map:dirtTex,side:2,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),rail:new THREE.MeshLambertMaterial({color:0xd8d4c8,side:2})},
       build:fac(false), buildFar:fac(true), bark:new THREE.MeshLambertMaterial({color:0x5c4230}), broad:leafMat(F.broad,0.02), pine:leafMat(F.pine,0.015), grass:leafMat(F.blades,0.28),
-      trees:[tree(false,1),tree(false,2),tree(true,3),tree(true,4)],
+      trees:[tree(false,1),tree(false,2),tree(true,3),tree(true,4),birch(5)],
+      birchBark:new THREE.MeshLambertMaterial({color:0xd9d5c8}),
+      bushGeo:merge([card(2.4,1.7,0,0.7,0,0),card(2.4,1.7,0,0.7,0,1.05),card(2.4,1.7,0,0.7,0,2.1)]),
       prop:new THREE.MeshLambertMaterial({color:0x8b9096}), trim:new THREE.MeshLambertMaterial({color:0xe4ddcd}), roof:new THREE.MeshLambertMaterial({color:0x9c4434}), metal:new THREE.MeshLambertMaterial({color:0x3a4048}), red:new THREE.MeshLambertMaterial({color:0xb3141c}), lamp:new THREE.MeshBasicMaterial({color:0xffe6ac}), zebra:new THREE.MeshBasicMaterial({color:0xe8e6dc,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6}),
       pave:new THREE.MeshLambertMaterial({map:paveTex}), lawn:new THREE.MeshLambertMaterial({color:0x5f9140}), rock:new THREE.MeshLambertMaterial({color:0x777069,flatShading:true}), rockGeo:new THREE.IcosahedronGeometry(1,0), awning:new THREE.MeshLambertMaterial({map:awning}), wood:new THREE.MeshLambertMaterial({color:0x8a5a30}), goods:[0xe2572b,0xf0b429,0x3f9b57,0x3d6fd1].map(c=>new THREE.MeshLambertMaterial({color:c})),
       grassGeo:merge([card(1.5,1,0,0.5,0,0),card(1.5,1,0,0.5,0,1.05),card(1.5,1,0,0.5,0,2.1)]) };
@@ -266,11 +279,18 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
     // trees: jittered grid, kept off roads, buildings and steep rock
     const trees=[];
     for(let a=0;a<18;a++) for(let b=0;b<18;b++){ const x=(i+(a+R())/18)*T, z=(j+(b+R())/18)*T, k=0.8+R()*0.6, pick=R(), keep=R();
-      if(!land(x,z)) continue; const zn=zone(x,z), clump=fbm2(x/340,z/340,2);
-      const chance=zn==='forest'?clamp(0.6+clump*1.6,0.08,0.95):zn==='snow'?0.45:zn==='desert'?0.015:URBAN.includes(zn)?0.07:0;
+      if(!land(x,z)) continue; const zn=zone(x,z);
+      const chance=zn==='forest'?woods(x,z)+(edge(x,z)<24?0.3:0):zn==='snow'?0.45:zn==='desert'?0.015:URBAN.includes(zn)?0.07:0;
       if(keep>chance||edge(x,z)<6) continue; const h=H(x,z); if(h>310||Math.hypot(H(x+8,z)-H(x-8,z),H(x,z+8)-H(x,z-8))/16>0.75) continue;
       if((HASH.get(Math.floor(x/80)+','+Math.floor(z/80))||[]).some(L=>Math.hypot(L.x-x,L.z-z)<(L.w+L.d)/2+4)) continue;
-      trees.push([x,h-0.4,z,k,zn==='snow'||h>120||pick<0.35?2+(pick*40&1):pick*40&1]); }
+      const cold=zn==='snow'||h>120, birches=!cold&&zn==='forest'&&fbm2(x/170+20,z/170,2)>0.16;
+      trees.push([x,h-0.4,z,k*(edge(x,z)<24?1.2:1),birches?4:cold||pick<0.35?2+(pick*40&1):pick*40&1]); }
+    if(level===0){ const bushes=[], Q=rngAt(i,j,31);
+      for(let a=0;a<22;a++) for(let b=0;b<22;b++){ const x=(i+(a+Q())/22)*T, z=(j+(b+Q())/22)*T, k=0.5+Q()*0.9, keep=Q();
+        if(!land(x,z)||zone(x,z)!=='forest'||at(x,z)!=='f'||keep>woods(x,z)*0.6||edge(x,z)<3) continue;
+        if((HASH.get(Math.floor(x/80)+','+Math.floor(z/80))||[]).some(L=>Math.hypot(L.x-x,L.z-z)<(L.w+L.d)/2+2)) continue;
+        bushes.push([x,H(x,z)-0.2,z,k]); }
+      tint(instanced(M.bushGeo,M.broad,bushes,([x,y,z,k],o)=>{ o.position.set(x,y,z); o.scale.setScalar(k); o.rotation.y=x+z; },small),bushes); }
     const parks=PARKS.get(i+','+j)||[], at_=(q,o,u,y,v)=>{ const c=Math.cos(q.a), s=Math.sin(q.a); o.position.set(q.x+u*c+v*s,H(q.x,q.z)+y,q.z-u*s+v*c); o.rotation.y=q.a; };
     instanced(unit(),M.lawn,parks,(q,o)=>{ at_(q,o,0,0.2,0); o.scale.set(q.w,0.2,q.d); },g);
     instanced(unit(),M.pave,parks,(q,o)=>{ at_(q,o,0,0.26,0); o.scale.set(q.w,0.2,3); },g);
@@ -288,8 +308,8 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
         if(keep<(zn==='snow'||zn==='desert'?0.55:0.08)+steep*0.6&&edge(x,z)>k+3) rocks.push([x,z,k]); } }
     instanced(M.rockGeo,M.rock,rocks,([x,z,k],o)=>{ o.position.set(x,H(x,z)+k*0.2,z); o.scale.set(k,k*0.7,k*0.9); o.rotation.set(x,z,0); },g);
     const place=([x,y,z,k],o)=>{ o.position.set(x,y,z); o.scale.setScalar(k); o.rotation.y=x+z; };
-    M.trees.forEach((t,n)=>{ const some=trees.filter(q=>q[4]===n); if(level===0){ instanced(t.wood,M.bark,some,place,g,true); instanced(t.leaves,n<2?M.broad:M.pine,some,place,g); } });
-    if(level>0){ instanced(M.lodB,M.broad,trees.filter(q=>q[4]<2),place,g); instanced(M.lodP,M.pine,trees.filter(q=>q[4]>=2),place,g); }
+    M.trees.forEach((t,n)=>{ const some=trees.filter(q=>q[4]===n); if(level===0){ instanced(t.wood,n===4?M.birchBark:M.bark,some,place,g,true); tint(instanced(t.leaves,n===2||n===3?M.pine:M.broad,some,place,g),some); } });
+    if(level>0){ const B=trees.filter(q=>q[4]<2||q[4]===4), P_=trees.filter(q=>q[4]===2||q[4]===3); tint(instanced(M.lodB,M.broad,B,place,g),B); tint(instanced(M.lodP,M.pine,P_,place,g),P_); }
     // streetlights and crosswalks
     if(level===0){ const lamps=[];
       for(const r of roads) if(r.type!=='t'&&r.type!=='d') for(let k=2;k<r.pts.length-1;k+=5){ const [x,z]=r.pts[k]; if(Math.floor(x/T)!==i||Math.floor(z/T)!==j) continue; const zn=zone(x,z); if(r.type==='s'?false:!URBAN.includes(zn)&&land(x,z)) continue;
@@ -435,7 +455,7 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
       for(const dx of [-256,0,256]) for(const dy of [-256,0,256]){ const f=g.createRadialGradient(px+dx,py+dy,0,px+dx,py+dy,q); f.addColorStop(0,'rgba(255,255,255,0.35)'); f.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=f; g.fillRect(px+dx-q,py+dy-q,q*2,q*2); } } } },true);
   const clouds=new THREE.Mesh(new THREE.SphereGeometry(1600,24,12),new THREE.ShaderMaterial({side:THREE.BackSide,transparent:true,depthWrite:false,uniforms:{time:{value:0},eye:{value:new THREE.Vector3()},map:{value:puffs}},
     vertexShader:'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader:'uniform float time; uniform vec3 eye; uniform sampler2D map; varying vec3 d; void main(){ vec3 r=normalize(d); if(r.y<0.04) discard; vec2 p=(eye.xz+r.xz*700.0/r.y+vec2(time*18.0,0.0))/3200.0; float a=smoothstep(0.12,0.75,texture2D(map,p).r); gl_FragColor=vec4(vec3(0.8+0.2*a),a*0.9*smoothstep(0.04,0.2,r.y)); }'}));
+    fragmentShader:'uniform float time; uniform vec3 eye; uniform sampler2D map; varying vec3 d; void main(){ vec3 r=normalize(d); if(r.y<0.04) discard; vec2 p=(eye.xz+r.xz*700.0/r.y+vec2(time*18.0,0.0))/3200.0; float a=smoothstep(0.12,0.75,texture2D(map,p).r); gl_FragColor=vec4(vec3(1.0,0.87,0.78)*(0.8+0.2*a),a*0.9*smoothstep(0.04,0.2,r.y)); }'}));
   const soft=el('left:0;top:0;width:100%;height:68%;pointer-events:none','div'), rush=el('left:0;top:0;width:100%;height:68%;pointer-events:none');
   renderer.domElement?.after(soft,rush);
   soft.style.maskImage=soft.style.webkitMaskImage='radial-gradient(ellipse at 50% 60%,transparent 35%,#000 85%)'; rush.width=480; rush.height=200;
@@ -455,6 +475,11 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
         const c=[].concat(o.material)[0].color, p=g.attributes.position.array, n=g.attributes.normal.array; for(let k=0;k<p.length;k++){ P_.push(p[k]); N.push(n[k]); } for(let k=0;k<p.length;k+=3) C_.push(c.r,c.g,c.b); g.dispose(); });
       const g=baked[key]=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P_,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(C_,3)); }
     return new THREE.Mesh(baked[key],paintAll); }
+  // evening sky: the horizon is the fog colour (so far hills melt into it), with a glow where the sun is
+  function sunset(){ const hex='#'+MOOD.fog.toString(16).padStart(6,'0');
+    const t=canvasTex(1024,512,g=>{ const f=g.createLinearGradient(0,0,0,512); f.addColorStop(0,MOOD.sky); f.addColorStop(0.36,'#9a93ad'); f.addColorStop(0.48,hex); f.addColorStop(1,hex); g.fillStyle=f; g.fillRect(0,0,1024,512);
+      const s=g.createRadialGradient(603,194,4,603,194,150); s.addColorStop(0,'rgba(255,244,214,1)'); s.addColorStop(0.08,'rgba(255,214,150,0.85)'); s.addColorStop(1,'rgba(255,180,120,0)'); g.fillStyle=s; g.fillRect(450,40,310,310); });
+    t.mapping=THREE.EquirectangularReflectionMapping; return t; }
   // while in Car City: lower render resolution and skip the glow pass; both are put back on leaving
   let unlighten;
   function lighten(){ if(unlighten||!renderer.setPixelRatio||!renderer.getPixelRatio) return;
@@ -471,7 +496,8 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
       this.curve=new THREE.CatmullRomCurve3(RACE.map(([x,z])=>new THREE.Vector3(x,0,z)),true,'catmullrom',0.1);
       this.length=this.curve.getLength(); this.line=this.curve.getSpacedPoints(Math.ceil(this.length/10));
       this.coins.forEach((m,i)=>{ const p=this.spot((i+0.5)/this.coins.length,(i%3-1)*4.5); m.position.set(p.x,H(p.x,p.z)+1.4,p.z); });
-      this.sun.color.set(0xfff0d8); this.scene.fog.color.set(0xbcd4e8); this.scene.fog.near=350; this.scene.fog.far=1700; this.grid(-4,10); }
+      this.sun.color.set(MOOD.sun); this.sun.intensity=2.8; this.scene.fog.color.set(MOOD.fog); this.scene.fog.near=MOOD.near; this.scene.fog.far=MOOD.far; this.scene.background=sunset();
+      for(const o of this.scene.children) if(o.isHemisphereLight){ o.color.set(0xc4d2ff); o.groundColor.set(0x6b5040); o.intensity=1.35; } this.grid(-4,10); }
     this.height=(x,z)=>H(x,z)+0.45*clamp(1-edge(x,z)/3,0,1); this.sun.shadow.mapSize.set(1024,1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map=null; far??=camera.far; camera.far=1800; camera.updateProjectionMatrix();
     tone=[renderer.toneMapping,renderer.toneMappingExposure]; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05; renderer.shadowMap.enabled=false; lighten(); renderer.shadowMap.type=THREE.PCFShadowMap; this.sun.castShadow=true; this.sun.shadow.bias=-0.0005; const sc=this.sun.shadow.camera; sc.left=sc.bottom=-90; sc.right=sc.top=90; sc.far=400; sc.updateProjectionMatrix(); mini.style.display='block'; stream(99); };
   cars.leave=function(){ leave.call(this); unlighten?.(); unlighten=undefined; mini.style.display='none'; soft.style.display=rush.style.display='none'; camera.fov=75; open(false); if(tone){ [renderer.toneMapping,renderer.toneMappingExposure]=tone; camera.far=far; camera.updateProjectionMatrix(); far=undefined; tone=undefined; } };
@@ -490,7 +516,7 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
     const fx=-Math.sin(this.h)*4, fz=-Math.cos(this.h)*4, slope=(H(pos.x+fx,pos.z+fz)-H(pos.x-fx,pos.z-fz))/8;
     this.v-=slope*16*dt; if(!clouds.parent) this.scene.add(clouds); clouds.position.copy(pos); clouds.material.uniforms.eye.value.copy(pos); clouds.material.uniforms.time.value+=dt; speed(dt); this.me.rotation.order='YXZ'; this.me.rotation.x=Math.atan(slope); this.cab.g.rotation.x=0;
     for(const o of this.rivals) o.m.position.y=H(o.m.position.x,o.m.position.z)+0.4; if(this.gate.visible) this.gate.position.y=H(this.gate.position.x,this.gate.position.z)+4;
-    this.sun.position.set(pos.x+60,pos.y+70,pos.z+40); this.sun.target.position.copy(pos); this.sun.target.updateMatrixWorld();
+    this.sun.position.set(pos.x+80,pos.y+38,pos.z+50); this.sun.target.position.copy(pos); this.sun.target.updateMatrixWorld();
     if(online()){ const r=remote(), key=(r.cp||0)+':'+(r.cc??1); if(key!==shown){ shown=key; this.friend.clear(); this.friend.add(ccCar(paints[r.cc??1],r.cp||0,this.env)); } } };
   return {H,edge,land,ALL,roads,nodes,PATHS,PARKS,STALLS,chunks};
 };
