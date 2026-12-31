@@ -2903,15 +2903,20 @@ const dodge = {sport:true,back:0.3,scene:null,
     for(let z=-4;z>-45;z-=6) for(const x of [-4.5,4.5]){ part(S,0x6b4423,0.3,2,0.3,x,1,z,tube); part(S,0x2fa866,1,1.2,1,x,2.5,z,ball); }
     this.things = [];
   },
-  start(){ sportStart(); this.things.forEach(t=>this.scene.remove(t.g)); this.things = []; this.score = 0; this.lives = 3; this.wait = 3; this.over = 0; this.hop = 9; this.px = 0; say('DODGE RUN! Jump the red bar, duck the blue bar, step away from the wall. March to run faster.'); },
+  start(){ sportStart(); this.t = 0; this.things.forEach(t=>this.scene.remove(t.g)); this.things = []; this.score = 0; this.lives = 3; this.wait = 3; this.over = 0; this.hop = 9; this.px = 0; say('DODGE RUN! Jump the red bar, duck the blue bar, step away from the wall. March to run faster.'); },
   spawn(){
-    const kind = pick(['jump','duck','side']), g = new THREE.Group(); this.scene.add(g);
+    const t = this.t, list = ['jump','duck','side'];
+    if(t>15) list.push('middle','gap');
+    if(t>35) list.push('jumpside','duckside');
+    if(t>60) list.push('jumpside','duckside','jumpgap','duckmiddle');
+    const kind = pick(list), side = pick([-1,1]), g = new THREE.Group(); this.scene.add(g);
     const block = (c,sx,sy,sz,x,y) => part(g,c,sx,sy,sz,x,y,0);
-    let side = 0;
-    if(kind==='jump') block(0xe53935,6,0.45,0.3,0,0.25);
-    else if(kind==='duck'){ block(0x1e88e5,6,0.7,0.3,0,1.95); for(const x of [-3,3]) block(0x1e88e5,0.2,2.3,0.2,x,1.15); }
-    else { side = pick([-1,1]); block(0xffb300,3,2.6,0.3,side*1.35,1.3); }
-    g.position.z = -26; this.things.push({g,kind,side,done:false});
+    if(kind.startsWith('jump')) block(0xe53935,6,0.45,0.3,0,0.25);
+    if(kind.startsWith('duck')){ block(0x1e88e5,6,0.7,0.3,0,1.95); for(const x of [-3,3]) block(0x1e88e5,0.2,2.3,0.2,x,1.15); }
+    if(kind.endsWith('side')) block(0xffb300,3,2.6,0.3,side*1.35,1.3);
+    if(kind.endsWith('middle')) block(0x8e24aa,1.3,2.6,0.3,0,1.3);
+    if(kind.endsWith('gap')) for(const x of [-2.1,2.1]) block(0xff6d00,2.4,2.6,0.3,x,1.3);
+    g.position.z = -34; this.things.push({g,kind,side,done:false});
   },
   update(dt){
     const ready = !!bodyReady();
@@ -2919,24 +2924,26 @@ const dodge = {sport:true,back:0.3,scene:null,
     standStill(px);
     if(ready && mocap.jump && this.hop>0.9){ this.hop = 0; sfx('jump'); }
     this.hop += dt; mocap.lift = this.hop<0.9 ? Math.sin(this.hop/0.9*Math.PI)*0.9 : 0;
-    if(this.over){ if((this.over-=dt)<=0){ this.score = 0; this.lives = 3; this.wait = 2; } return; }
+    if(this.over){ if((this.over-=dt)<=0){ this.t = 0; this.score = 0; this.lives = 3; this.wait = 2; } return; }
     if(!ready) return;
-    const speed = (6+Math.min(6,this.score*0.25))*(mocap.walk?1+mocap.walk*0.2:1);
-    if((this.wait-=dt)<=0){ this.spawn(); this.wait = Math.max(1.5,2.8-this.score*0.05); }
+    this.t += dt; const hard = Math.min(1,this.t/100), speed = (6+24*hard*hard)*(1+Math.min(1,mocap.walk||0)*0.1);   // slow start, extreme after 100 s
+    if((this.wait-=dt)<=0){ this.spawn(); this.wait = 2.6-1.55*hard; }
     for(let i=this.things.length-1;i>=0;i--){
       const t = this.things[i]; t.g.position.z += speed*dt;
       if(!t.done && t.g.position.z>-0.2){
         t.done = true;
-        const ok = t.kind==='jump' ? mocap.lift>0.15 : t.kind==='duck' ? mocap.crouch>0.3 : px*t.side<-0.15;
+        const k = t.kind, miss = k.startsWith('jump') && !(mocap.lift>0.15) ? 'Jump the red bar!' : k.startsWith('duck') && !(mocap.crouch>0.3) ? 'Duck under the blue bar!'
+          : k.endsWith('side') && !(px*t.side<-0.15) ? 'Step away from the yellow wall!' : k.endsWith('middle') && Math.abs(px)<0.75 ? 'Move off the middle!' : k.endsWith('gap') && Math.abs(px)>0.65 ? 'Stay in the middle!' : '';
+        const ok = !miss;
         if(ok){ this.score++; sfx('coin'); } else {
-          this.lives--; sfx('lose'); say(t.kind==='jump'?'Jump the red bar!':t.kind==='duck'?'Duck under the blue bar!':'Step away from the wall!');
+          this.lives--; sfx('lose'); say(miss);
           if(this.lives<=0){ this.over = 5; win(this.score*3); say('Game over! You passed '+this.score+'. +$'+this.score*3); }
         }
       }
       if(t.g.position.z>4){ this.scene.remove(t.g); this.things.splice(i,1); }
     }
   },
-  status(){ return bodyReady()? '🏃 '+this.score+'   ❤️ '+this.lives : waitText(); }
+  status(){ const t = this.t||0; return bodyReady()? '🏃 '+this.score+'   ❤️ '+this.lives+'   '+(t<30?'EASY':t<60?'FAST':t<90?'HARD':'🔥 EXTREME') : waitText(); }
 };
 
 // ---------- Penalty Kick: kick for real ----------
