@@ -46,7 +46,7 @@ body.vr #drivePad{display:none!important}
 body.car-drive #abilities{left:170px;right:8px;top:92px;bottom:auto;justify-content:flex-end;flex-wrap:wrap}body.car-drive #abilities button{font-size:11px;min-width:0;padding:6px 8px}
 
 #title{position:fixed;inset:0;height:100dvh;overflow:hidden;display:block;padding:0;background:none}
-#bg{position:absolute;inset:-20px;background:#0d3b66 url(map.webp) center/cover;transition:filter .5s}
+#bg{position:absolute;inset:-20px;background:#0d3b66;transition:filter .5s}
 #title.sub #bg{filter:blur(7px) brightness(.65)}
 #title button{min-height:44px;font-size:16px;cursor:pointer}
 #title .corner{position:absolute;top:max(10px,env(safe-area-inset-top));z-index:2}
@@ -133,7 +133,7 @@ body.faded #move,body.faded #abilities{opacity:.55}
 #tabs{display:flex;gap:6px;flex-wrap:wrap}#tabs button{flex:1}
 .tab{display:none;gap:8px;flex-direction:column}.tab.open{display:flex}
 #servers{display:flex;flex-direction:column;gap:7px}
-#loadingScreen{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(24px,6vw,70px);box-sizing:border-box;background:linear-gradient(180deg,rgba(4,9,22,.2),rgba(4,9,22,.92)),url('map.webp') center/cover;opacity:0;visibility:hidden;transition:opacity .45s,visibility .45s;color:#fff}
+#loadingScreen{--uxr-beach-bg:linear-gradient(180deg,#82d4ed 0%,#35b9d0 48%,#f2d49a 72%,#e8bd78 100%);position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(24px,6vw,70px);box-sizing:border-box;background:linear-gradient(180deg,rgba(4,9,22,.12),rgba(4,9,22,.78)),var(--uxr-beach-bg) center/cover;opacity:0;visibility:hidden;transition:opacity .45s,visibility .45s;color:#fff}
 #loadingScreen.open{opacity:1;visibility:visible}
 #loadingScreen .loadEyebrow{font-size:10px;letter-spacing:.3em;color:#9dc8ff;font-weight:800}
 #loadingScreen h2{font-size:clamp(28px,6vw,54px);margin:7px 0;font-weight:850;letter-spacing:-.04em}
@@ -146,6 +146,20 @@ body.faded #move,body.faded #abilities{opacity:.55}
 @media(max-height:520px){#main{top:52%;transform:translate(-50%,-50%) scale(.83)}#main .welcome{margin-bottom:10px}#title #modeButtons button{min-height:86px}#nameBox{display:none}.panel{top:58px}}
 @media(prefers-reduced-motion:reduce){#bg{animation:none!important}#modeButtons button:before{display:none}}
 
+
+/* Ultimate XR game controls: one settings button replaces the old crowded top toolbar. */
+#top{display:none!important}
+#gameSettingsBtn{position:fixed;z-index:80;right:14px;top:auto;bottom:18px;width:48px;height:48px;border-radius:50%;border:1px solid #ffffff70;background:rgba(8,22,42,.62);color:#fff;font-size:23px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 8px 24px #0005;display:none}
+#hud:has(#info) #gameSettingsBtn{display:grid;place-items:center}
+#gameSettings{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(3,8,18,.58);backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px);opacity:0;visibility:hidden;transition:opacity .22s,visibility .22s}
+#gameSettings.open{opacity:1;visibility:visible}
+.gameSettingsCard{width:min(520px,94vw);max-height:86vh;overflow:auto;padding:20px;border:1px solid #ffffff35;border-radius:24px;background:linear-gradient(145deg,rgba(19,39,67,.96),rgba(8,17,34,.96));box-shadow:0 24px 80px #0009;color:#f5f8ff}
+.gameSettingsHead{display:flex;justify-content:space-between;align-items:center}.gameSettingsHead small{letter-spacing:.2em;color:#8bd9ff;font-weight:800}.gameSettingsHead h2{margin:3px 0;font-size:25px}.gameSettingsHead button{width:42px;height:42px;border-radius:50%}.gameSettingsCard p{color:#b9cbe0;font-size:12px}.gameSettingsCard #gameSettingsOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gameSettingsCard #gameSettingsOptions button,.gameSettingsCard .settingsHome{min-height:46px;border:1px solid #ffffff25;border-radius:13px;background:#263d5dcc;color:white;padding:10px}.gameSettingsCard .settingsHome{width:100%;margin-top:12px;background:#176bd0}.phoneCameraBtn{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap;margin:12px auto 0;padding:11px 18px;border:1px solid #ffffff40!important;border-radius:18px!important;background:rgba(7,25,48,.72)!important;color:#fff!important;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 10px 28px #0003}.phoneCameraBtn span{font-size:20px}.phoneCameraBtn small{width:100%;font-size:10px;color:#c5dcf4;font-weight:500}
+#phoneCameraPanel #phoneCameraGames{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+#phoneCameraPanel #phoneCameraGames button{min-height:94px;border-radius:17px;border:1px solid #ffffff35;background:linear-gradient(145deg,#21466b,#13223b);color:#fff;font-weight:800}
+@media(max-width:600px){.gameSettingsCard #gameSettingsOptions{grid-template-columns:1fr 1fr}#gameSettingsBtn{top:auto;bottom:154px;right:12px;width:44px;height:44px}.phoneCameraBtn{font-size:12px}}
+@media(max-height:520px){#gameSettingsBtn{top:8px;right:8px;width:40px;height:40px}}
+
 </style>
 </head>
 <body>
@@ -153,9 +167,18 @@ body.faded #move,body.faded #abilities{opacity:.55}
 <div id="hud">
   <div class="cross"></div><div class="cross"></div>
   <div id="info"></div>
-  <div id="top"><button id="vr">VR mode</button><button id="mrBtn">🌀 MR mode</button><button id="legsBtn">🦵 Leg phone</button><button id="bodyBtn">🧍 Body: off</button><button id="headBtn">🙂 Head: on</button><button id="levelBtn">🤖 Medium</button><button id="hotelBtn">🏨</button><button id="mute">🔊</button><button id="motion">Motion: off</button><button id="restart">🔄 Restart</button><button id="peek">👇 Look</button><button id="full">Full</button><button id="exit">Lobby</button></div>
+  <div id="top" aria-hidden="true"><button id="vr">VR mode</button><button id="mrBtn">🌀 MR mode</button><button id="legsBtn">🦵 Leg phone</button><button id="bodyBtn">🧍 Body: off</button><button id="headBtn">🙂 Head: on</button><button id="levelBtn">🤖 Medium</button><button id="hotelBtn">🏨</button><button id="mute">🔊</button><button id="motion">Motion: off</button><button id="restart">🔄 Restart</button><button id="peek">👇 Look</button><button id="full">Full</button><button id="exit">Lobby</button></div>
   <div id="move" aria-label="Move joystick"><div id="knob"></div></div>
   <div id="abilities"></div>
+  <button id="gameSettingsBtn" aria-label="Game settings" title="Game settings">⚙</button>
+</div>
+<div id="gameSettings" aria-hidden="true">
+  <div class="gameSettingsCard">
+    <div class="gameSettingsHead"><div><small>ULTIMATE XR</small><h2>Game settings</h2></div><button id="closeGameSettings" aria-label="Close settings">✕</button></div>
+    <p>Quick controls for every experience.</p>
+    <div id="gameSettingsOptions"></div>
+    <button id="gameSettingsHome" class="settingsHome">Return to main menu</button>
+  </div>
 </div>
 <div id="bodyCursor"></div>
 <div id="flash"></div>
@@ -174,13 +197,15 @@ body.faded #move,body.faded #abilities{opacity:.55}
     <button id="mrHomeBtn"><span class="modeIcon">✧</span>PLAY MR<small>BLEND BOTH WORLDS</small></button>
   </div>
   <div id="quickLinks"><button id="soloBtn">✦ Explore Experiences</button><button id="multiBtn">♧ Multiplayer</button><button id="libraryBtn">▤ My Library</button></div>
+  <button id="phoneCameraBtn" class="phoneCameraBtn"><span>📷</span><b>MAKE PHONE A CAMERA</b><small>Real Football · Gorilla · Body Sports</small></button>
 </div>
 <div id="nameBox"><label for="playerName">PLAYER</label><input id="playerName" maxlength="16" value="Player" aria-label="Player name"></div>
 <section id="pick" class="panel"><h2 id="pickHeading">Explore Experiences</h2><p class="panelIntro" id="pickIntro">Choose an experience to begin your adventure.</p><div id="games"></div></section>
-<section id="rooms" class="panel"><h2>Multiplayer</h2><p class="panelIntro">Meet friends and join an adventure together.</p><div id="tabs"><button data-t="list">Servers</button><button data-t="code">Join with code</button><button data-t="make">Create server</button></div>
+<section id="phoneCameraPanel" class="panel"><h2>Make Phone a Camera</h2><p class="panelIntro">Use your phone camera for full-body movement games. Keep the phone steady and stand a few steps away.</p><div id="phoneCameraGames"></div></section>
+<section id="rooms" class="panel"><h2>Multiplayer</h2><p class="panelIntro">Meet friends and join an adventure together.</p><div id="tabs"><button data-t="list">Rooms</button><button data-t="code">Join with code</button><button data-t="make">Create room</button></div>
 <div id="t-list" class="tab"><div id="servers"></div><button id="refresh">↻ Refresh servers</button></div>
 <div id="t-code" class="tab"><input id="roomCode" maxlength="6" inputmode="numeric" placeholder="6-digit room code"><button id="joinRoom">Join room</button></div>
-<div id="t-make" class="tab"><button id="kind">Public: everyone can see it</button><button id="createRoom">＋ Create server</button></div>
+<div id="t-make" class="tab"><button id="kind">Public: everyone can see it</button><button id="createRoom">＋ Create room</button></div>
 <div id="roomStatus"></div><button id="together">Choose a game</button></section>
 <section id="settings" class="panel"><h2>Settings</h2><p class="panelIntro">Make Ultimate XR feel right for you.</p><div id="opts"></div>
 <label for="serverUrl">Multiplayer server address</label><input id="serverUrl" placeholder="Server address (optional)">
@@ -200,6 +225,8 @@ body.faded #move,body.faded #abilities{opacity:.55}
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const $ = id => document.getElementById(id);
+// Optional networking helper: private PeerJS rooms still work if net.js was not included in the upload.
+const Net = window.Net || {on:false,meta:{},fix:null,sample:()=>null,viewTime:()=>Date.now(),connect:()=>{throw new Error('The optional net.js server adapter is not installed. Use a private room code.');}};
 const rand = (a,b) => a+Math.random()*(b-a);
 const pick = a => a[Math.floor(Math.random()*a.length)];
 const V = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
@@ -708,8 +735,8 @@ function clearRemote(){
 function acceptConnection(conn){
   if(roomConn && roomConn!==conn){ conn.close(); return; }
   roomConn = conn;
-  conn.on('open',()=>netStatus('Connected! Room '+roomCode+' • '+(conn.peer||'Player')));
-  conn.on('data',data=>{ if(data?.t==='mr'){ window.mrData?.(data); return; } if(data && data.type==='state') remoteState=data; else if(data && data.t==='chat') onChat(data); else if(data && (data.t==='duel'||data.t==='go')) onDuel(data); else if(data && place==='mode') mode.onNet?.(data); });
+  conn.on('open',()=>{ netStatus('Connected! Room '+roomCode+' • '+(conn.peer||'Player')); if(roomRole==='host' && window.uxrPendingRoomStart){ try{conn.send({t:'uxr-room-start',...window.uxrPendingRoomStart});}catch(e){} } });
+  conn.on('data',data=>{ if(data?.t==='mr'){ window.mrData?.(data); return; } if(data?.t==='uxr-room-start' && roomRole!=='host'){ loadingExperience(data.id,()=>launchRoomExperience(data.kind,data.id,true)); return; } if(data && data.type==='state') remoteState=data; else if(data && data.t==='chat') onChat(data); else if(data && (data.t==='duel'||data.t==='go')) onDuel(data); else if(data && place==='mode') mode.onNet?.(data); });
   conn.on('close',()=>{ roomConn=null; clearRemote(); netStatus('Player disconnected. Room '+roomCode+' is still open.'); });
   conn.on('error',err=>netStatus('Connection error: '+err.message));
 }
@@ -731,7 +758,7 @@ function netRoom(host){
   peer?.destroy(); peer = null; roomConn = null; clearRemote();
   roomCode = code; roomRole = host?'host':'guest'; $('roomCode').value = code;
   netStatus((host?'Room code: ':'Joining ')+code);
-  try{ acceptConnection(Net.connect(url,code,playerName)); }catch(e){ netStatus('Bad server address.'); }
+  try{ acceptConnection(Net.connect(url,code,playerName)); }catch(e){ roomRole=''; roomCode=''; netStatus('Bad server address. '+e.message); }
 }
 try{ $('serverUrl').value = localStorage.getItem('heroServer') || (location.host.endsWith('.onrender.com') ? location.origin : ''); }catch(e){}
 $('serverUrl').onchange = ()=>{ try{ localStorage.setItem('heroServer',$('serverUrl').value.trim()); }catch(e){} };
@@ -750,7 +777,7 @@ $('createRoom').onclick = async ()=>{
     peer.on('error',err=>netStatus('Online error: '+err.type));
     $('roomCode').value=roomCode;
     netStatus('Room ready! Code: '+roomCode+' • Give this code to your brother.');
-  }catch(err){ netStatus('Could not create room: '+err.message+' • Check internet and try again.'); }
+  }catch(err){ roomRole=''; roomCode=''; netStatus('Could not create room: '+err.message+' • Check internet and try again.'); }
 };
 $('joinRoom').onclick = async ()=>{
   if($('serverUrl').value.trim()) return netRoom(false);
@@ -1292,11 +1319,10 @@ function teleport(){
   f.style.transition = 'opacity .6s'; f.style.opacity = 0;
 }
 function enterHub(){
-  setTimeout(()=>{ if(place==='hub') board(['🏨 BACK TO HOTEL'],'#2b2d33',5,1.4,0,6.4,-7,()=>{ teleport(); playMode('hotel'); }); });
   game = null; G = {eye:2,speed:7};
   arrive('hub',true); pos.set(0,2,9);
   emptyHall(0x6c5ce7);
-  board(['ULTIMATE HEROES','walk to a logo and tap it'],'#e84393',9,2.4,0,9.4,-8);
+  board(['ULTIMATE XR','walk to a logo and tap it'],'#e84393',9,2.4,0,9.4,-8);
   Object.entries(GAMES).forEach(([id,g],i)=>board([g.icon,g.name],g.color,3.6,3.6,-6.6+i*4.4,2,-3,()=>{ teleport(); enterRoom(id); }));
   const row = Object.entries(NEW_ROOMS).filter(([,g])=>!g.at);
   row.forEach(([id,g],i)=>board([g.icon,g.name],g.color,3.6,3,(i-(row.length-1)/2)*4.4,5.6,-3,()=>{ teleport(); enterModeRoom(id); }));
@@ -1440,7 +1466,8 @@ const handTrail = [[],[]];
 const legCam = window.legCam = {ws:null,walk:0,seen:-1e9};
 const pace = () => performance.now()-legCam.seen<600 ? legCam.walk : mocap.on ? mocap.walk : handPace;
 $('legsBtn').onclick = ()=>{
-  if(legCam.ws){ if(!vr) say('Leg code upar button par hai.'); return; }
+  if(legCam.ws){ legCam.manualStop=true; const old=legCam.ws; legCam.ws=null; try{old.close();}catch(e){} $('legsBtn').textContent='🦵 Leg phone'; say('Leg phone disconnected.'); return; }
+  legCam.manualStop=false;
   let url = $('serverUrl').value.trim() || location.origin;
   url = url.replace(/^http/,'ws'); if(!/^wss?:/.test(url)) url = 'wss://'+url;
   const code = String(Math.floor(100000+Math.random()*900000)), label = t=>$('legsBtn').textContent = '🦵 '+t;
@@ -1453,7 +1480,7 @@ $('legsBtn').onclick = ()=>{
       if(d.k==='left') label(code);
       if(d.k==='hands') takeHands(d.list); if(d.k==='legs'){ if(d.pts){ legCam.pts = d.pts; legCam.aspect = d.a; legCam.ptsAt = performance.now(); } legCam.walk = Math.max(0,Math.min(1.8,Number(d.walk)||0)); legCam.seen = performance.now(); legCam.arms = d.arms; legCam.f = d.f; legCam.feet = d.feet; legCam.el = d.el; legBody(d); if(d.jump) handJump(); }
     };
-    ws.onclose = ()=>{ label(code+' …'); setTimeout(connect,2000); };
+    ws.onclose = ()=>{ if(legCam.manualStop){ legCam.ws=null; label('Connect'); return; } label(code+' …'); setTimeout(connect,2000); };
   };
   connect();
 };
@@ -6121,8 +6148,8 @@ const hotel = {solids:[],ladders:[],limit:58,roof:20,
   },
   status(){ return '🏨 Grand Hotel  •  room '+(this.room+1)+'   🔫 '+this.hits+'   🏀 '+this.hoops+(roomConn?.open?'  •  friend connected':''); }
 };
-MODES.hotel = hotel;
-$('hotelBtn').onclick = ()=>{ if(place) { teleport(); playMode('hotel'); } };
+// Grand Hotel was retired from the Ultimate XR experience menu.
+// Legacy hotel code remains isolated for backwards compatibility, but is not launchable.
 
 // ================= PLAY WITH A FRIEND: see each other and 1v1 =================
 const myScore = () => Math.round(mode?.d ?? mode?.score ?? mode?.me?.valueOf?.() ?? mode?.hits ?? mode?.kills ?? 0)||0;
@@ -6724,10 +6751,32 @@ function drawOpts(){
     add(label+': '+cfg[k],()=>{ cfg[k]=list[(list.indexOf(cfg[k])+1)%list.length]; applyCfg(); },'Current setting · tap to cycle');
   add('Bot difficulty: '+$('levelBtn').textContent.replace('🤖 ',''),()=>{ $('levelBtn').onclick(); drawOpts(); },'Changes the challenge level');
   add('Head tracking: '+(headOn?'On':'Off'),()=>{ $('headBtn').onclick(); drawOpts(); },'Use body/head tracking where supported');
+  add('Body camera: '+(mocap.on?'On':'Off'),()=>{ if(mocap.on) stopBody(); else startBody(); drawOpts(); },'Use the phone camera for full-body games');
+  add('Leg phone: '+(legCam.ws?'Connected':'Connect'),()=>{ $('legsBtn').onclick(); drawOpts(); },'Connect a second phone running legs.html');
+  add('VR mode: '+(vr?'On':'Off'),async()=>{ await setVR(!vr); drawOpts(); },'Toggle immersive VR view');
+  add('Motion controls: '+(motionOn?'On':'Off'),async()=>{ await $('motion').onclick(); drawOpts(); },'Use the phone gyroscope');
   add('Fullscreen: '+(document.fullscreenElement?'On':'Off'),async()=>{ try{ if(document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen?.(); }catch(e){} drawOpts(); },'Expand the game to fill your screen');
   add('Reset menu preferences',()=>{ Object.assign(cfg,{gfx:'High',joy:'Left',size:'Normal',see:'Off',sound:'On'}); applyCfg(); },'Restore default menu and control settings');
   $('profileName').textContent=(($('playerName').value||'Player').trim()||'Player').toUpperCase();
 }
+function drawGameSettings(){
+  const box=$('gameSettingsOptions'); box.textContent='';
+  const add=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;box.append(b);};
+  add('🌀 VR mode: '+(vr?'ON':'OFF'),async()=>{await setVR(!vr);drawGameSettings();});
+  add('🦵 Leg phone: '+(legCam.ws?'CONNECTED':'CONNECT'),()=>{$('legsBtn').onclick();drawGameSettings();});
+  add('🧍 Body tracking: '+(mocap.on?'ON':'OFF'),()=>{if(mocap.on)stopBody();else startBody();drawGameSettings();});
+  add('🙂 Head tracking: '+(headOn?'ON':'OFF'),()=>{$('headBtn').onclick();drawGameSettings();});
+  add('📱 Motion controls: '+(motionOn?'ON':'OFF'),async()=>{await $('motion').onclick();drawGameSettings();});
+  add('🤖 Difficulty: '+$('levelBtn').textContent.replace('🤖 ',''),()=>{$('levelBtn').onclick();drawGameSettings();});
+  add('🔊 Sound: '+(muted?'OFF':'ON'),()=>{$('mute').onclick();drawGameSettings();});
+  add('🔄 Restart experience',()=>{$('restart').onclick();closeGameSettings();});
+}
+function openGameSettings(){drawGameSettings();$('gameSettings').classList.add('open');$('gameSettings').setAttribute('aria-hidden','false');}
+function closeGameSettings(){$('gameSettings').classList.remove('open');$('gameSettings').setAttribute('aria-hidden','true');}
+$('gameSettingsBtn').onclick=openGameSettings;
+$('closeGameSettings').onclick=closeGameSettings;
+$('gameSettings').addEventListener('click',e=>{if(e.target===$('gameSettings'))closeGameSettings();});
+$('gameSettingsHome').onclick=()=>{closeGameSettings();if(vr) setVR(false);if(mocap.on)stopBody();endMode();place=null;game=null;$('hud').style.display='none';$('title').style.display='block';show('');};
 function show(id){
   $('title').classList.toggle('sub',!!id);
   document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('open',p.id===id));
@@ -6746,28 +6795,92 @@ function loadingExperience(name,go){
   setTimeout(()=>{ try{ go(); }catch(err){ console.error(err); $('loadingScreen').classList.remove('open'); say('Could not open this experience.'); } },520);
   setTimeout(()=>{ $('loadingScreen').classList.remove('open'); bar.style.width='0%'; },1750);
 }
-function card(name,color,go,mode='vr'){ const b=document.createElement('button'); b.textContent=name; b.style.background=color; b.dataset.mode=mode; b.onclick=()=>loadingExperience(name,go); $('games').append(b); }
-card('🏨 Grand Hotel','#8e5a2b',()=>startWith(()=>playMode('hotel')),'mr');
-for(const [id,g] of Object.entries(GAMES)) card(g.icon+' '+g.name,g.color,()=>startWith(()=>enterRoom(id)),'vr');
-for(const [id,g] of Object.entries({...NEW_ROOMS,...MORE_ROOMS})) card(g.icon+' '+g.name,g.color,()=>startWith(()=>enterModeRoom(id)),'mr');
-card('👻 Granny House · AR','#3b2a4a',()=>location.href='horror.html','ar');
-card('🎭 Dub Stage','#a83279',()=>location.href='dub.html'+(roomCode?'?code='+roomCode:''),'mr');
-card('✌️ 2 Players Camera','#d35400',()=>location.href='two.html','mr');
-function openExperienceShelf(mode){
-  const labels={ar:['AR Experiences','Place holographic experiences into your real surroundings.'],vr:['VR Experiences','Step into immersive 3D worlds. Use the VR mode control inside supported experiences.'],mr:['MR Experiences','Blend your real surroundings with interactive virtual worlds.']};
-  $('pickHeading').textContent=labels[mode][0]; $('pickIntro').textContent=labels[mode][1];
-  document.querySelectorAll('#games button').forEach(b=>b.hidden=mode==='all'?false:b.dataset.mode!==mode);
+function card(name,color,go,mode='vr'){ const b=document.createElement('button'); b.textContent=name; b.style.background=color; b.dataset.mode=mode; b.onclick=go; $('games').append(b); return b; }
+function rememberExperience(id,label){
+  try{ const old=JSON.parse(localStorage.getItem('uxrRecent')||'[]').filter(x=>x.id!==id); old.unshift({id,label,at:Date.now()}); localStorage.setItem('uxrRecent',JSON.stringify(old.slice(0,12))); }catch(e){}
+}
+function directLaunch(kind,id,label,room=false){
+  rememberExperience(id,label||id);
+  if(room && roomRole==='host'){
+    window.uxrPendingRoomStart={kind,id};
+    if(roomConn?.open){ try{roomConn.send({t:'uxr-room-start',kind,id});}catch(e){} }
+  }
+  loadingExperience(label||id,()=>launchRoomExperience(kind,id,false));
+}
+function launchRoomExperience(kind,id,fromNetwork=false){
+  const start=()=>{
+    playerName=$('playerName').value.trim().slice(0,16)||'Player'; loadSave(playerName); wake();
+    $('title').style.display='none'; $('hud').style.display='block';
+    if(kind==='external'){ location.href=id+(id==='dub.html'&&roomCode?'?code='+roomCode:''); return; }
+    if(kind==='game') play(id);
+    else if(kind==='mode') { teleport(); playMode(id); if(['fbStriker','fbKeeper','fbFree','hunter','boxing','tennis','keeper','kpop','krally','kdodge','kcoins','ksprint','fruit','dodge','striker','posedodge'].includes(id) && !mocap.on) startBody(); }
+    landscape().then(startCamera);
+  };
+  if($('title').style.display!=='none') start(); else start();
+}
+function addExperienceCard(parent,label,kind,id,mode='vr',room=false){
+  const b=document.createElement('button'); b.textContent=label; b.dataset.mode=mode;
+  b.onclick=()=>directLaunch(kind,id,label,room); parent.append(b); return b;
+}
+function renderGroupGames(groupId,room=false){
+  const def=NEW_ROOMS[groupId]||MORE_ROOMS[groupId]; if(!def) return;
+  $('pickHeading').textContent=def.name;
+  $('pickIntro').textContent='Choose a game to start'+(room?' with everyone in your room.':'.');
+  $('games').textContent='';
+  def.games.forEach(([id,label,color])=>{
+    const kind=id==='dub'?'external':(id in GAMES?'game':'mode');
+    addExperienceCard($('games'),label,kind,id==='dub'?'dub.html':id,'mr',room);
+  });
   show('pick');
 }
+function renderAllExperiences(filter='all',room=false){
+  $('games').textContent='';
+  const modes={ar:['AR Experiences','Place digital experiences into your real surroundings.'],vr:['VR Experiences','Step into immersive 3D worlds.'],mr:['MR Experiences','Blend your surroundings with interactive virtual worlds.'],all:['Explore Experiences','Choose any experience to begin your adventure.']};
+  const [heading,intro]=modes[filter]||modes.all; $('pickHeading').textContent=room?'Choose a game for your room':heading; $('pickIntro').textContent=room?'Room code: '+(roomCode||'creating…')+' · Share this code, then choose a game for everyone.':intro;
+  // Standalone hand-controlled games launch directly after their loading screen.
+  Object.entries(GAMES).forEach(([id,g])=>{ if(filter==='all'||filter==='vr') addExperienceCard($('games'),g.icon+' '+g.name,'game',id,'vr',room); });
+  // Collections open a proper selection screen with every game inside the collection.
+  Object.entries({...NEW_ROOMS,...MORE_ROOMS}).forEach(([id,g])=>{
+    const mode=(id==='football'||id==='sports'||id==='tag'||id==='lights'||id==='cars')?'mr':'vr';
+    if(filter==='all'||filter===mode) { const b=document.createElement('button'); b.textContent=g.icon+' '+g.name+'  ›'; b.dataset.mode=mode; b.onclick=()=>renderGroupGames(id,room); $('games').append(b); }
+  });
+  if(filter==='all'||filter==='ar'){
+    addExperienceCard($('games'),'👻 GRANNY HOUSE · AR','external','horror.html','ar',room);
+  }
+  if(filter==='all'||filter==='mr') addExperienceCard($('games'),'🎙 DUB STAGE','external','dub.html','mr',room);
+  show('pick');
+}
+function openExperienceShelf(mode){ renderAllExperiences(mode,false); }
+function openLibrary(){
+  $('games').textContent=''; $('pickHeading').textContent='My Library'; $('pickIntro').textContent='Your recently played experiences and installed worlds.';
+  let recent=[]; try{recent=JSON.parse(localStorage.getItem('uxrRecent')||'[]');}catch(e){}
+  if(!recent.length){ const note=document.createElement('p'); note.textContent='Your library is ready. Start an experience and it will appear here.'; note.style.color='#d5e4f5'; $('games').append(note); }
+  recent.forEach(item=>{
+    const id=item.id; let kind='mode';
+    if(id in GAMES) kind='game';
+    else if(id==='horror.html'||id==='dub.html') kind='external';
+    const b=document.createElement('button'); b.textContent='▶ '+item.label; b.onclick=()=>directLaunch(kind,id,item.label,false); $('games').append(b);
+  });
+  const all=document.createElement('button'); all.textContent='＋ Browse all experiences'; all.onclick=()=>renderAllExperiences('all',false); $('games').append(all); show('pick');
+}
+function openRoomGamePicker(){ renderAllExperiences('all',true); }
 $('arHomeBtn').onclick=()=>openExperienceShelf('ar');
 $('vrHomeBtn').onclick=()=>openExperienceShelf('vr');
 $('mrHomeBtn').onclick=()=>openExperienceShelf('mr');
 $('soloBtn').onclick=()=>openExperienceShelf('all');
-$('libraryBtn').onclick=()=>openExperienceShelf('all');
-$('multiBtn').onclick=()=>{ show('rooms'); tab('list'); };
-$('together').onclick=()=>openExperienceShelf('all');
-$('setBtn').onclick=()=>{ drawOpts(); show('settings'); };
-$('backBtn').onclick=()=>{ $('pickHeading').textContent='Explore Experiences'; $('pickIntro').textContent='Choose an experience to begin your adventure.'; document.querySelectorAll('#games button').forEach(b=>b.hidden=false); show(''); };
+$('libraryBtn').onclick=openLibrary;
+$('multiBtn').onclick=()=>{show('rooms');tab('list');};
+$('together').onclick=()=>openRoomGamePicker();
+$('setBtn').onclick=()=>{drawOpts();show('settings');};
+$('backBtn').onclick=()=>{ $('pickHeading').textContent='Explore Experiences'; $('pickIntro').textContent='Choose an experience to begin your adventure.'; show(''); };
+$('phoneCameraBtn').onclick=()=>show('phoneCameraPanel');
+const phoneCameraCards=[
+  ['⚽ REAL FOOTBALL','group','football'],
+  ['🦍 GORILLA / JUNGLE TAG','mode','hunter'],
+  ['🥊 BODY SPORTS','group','sports'],
+];
+$('phoneCameraGames').textContent='';
+phoneCameraCards.forEach(([label,kind,id])=>{const b=document.createElement('button');b.textContent=label+'\nUse your phone camera';b.onclick=()=>{if(kind==='group'){renderGroupGames(id,false);return;}directLaunch(kind,id,label,false);};$('phoneCameraGames').append(b);});
 $('sndBtn').onclick=()=>{ cfg.sound=muted?'On':'Off'; wake(); applyCfg(); };
 try{ $('playerName').value=localStorage.getItem('menuName')||'Player'; }catch(e){}
 $('playerName').onchange=()=>{ keep('menuName',$('playerName').value.trim()); $('profileName').textContent=(($('playerName').value||'Player').trim()||'Player').toUpperCase(); };
@@ -6776,7 +6889,7 @@ $('title').addEventListener('click',()=>{ if(!document.fullscreenElement) docume
 applyCfg();
 
 // ---------- server list ----------
-let isPublic = true;
+let isPublic = false;
 function serverBase(){
   let v = $('serverUrl').value.trim() || (location.protocol.startsWith('http')?location.origin:'');
   if(v && !/^(http|ws)s?:/.test(v)) v = 'https://'+v;
@@ -6802,15 +6915,17 @@ function tab(t){
 }
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick = ()=>tab(b.dataset.t));
 $('refresh').onclick = loadServers;
+$('kind').textContent='Private: only people with the code';
 $('kind').onclick = ()=>{ isPublic = !isPublic; $('kind').textContent = isPublic?'Public: everyone can see it':'Private: only people with the code'; };
 const hostRoom = $('createRoom').onclick, enterCode = $('joinRoom').onclick;
 $('createRoom').onclick = async ()=>{
-  const online = await loadServers();
-  if(isPublic && !online) return netStatus('A public server needs your game server running.');
+  const online = isPublic ? await loadServers() : false;
+  if(isPublic && !online) return netStatus('A public server needs your game server running. Switch to Private to create a code room.');
   Net.meta = isPublic ? {pub:true,name:$('playerName').value.trim().slice(0,16)||'Player'} : {};
   await hostRoom();
+  if(roomRole==='host' && roomCode) { netStatus('Room '+roomCode+' is ready. Choose a game to play together.'); openRoomGamePicker(); }
 };
-$('joinRoom').onclick = async ()=>{ await loadServers(); Net.meta = {}; await enterCode(); };
+$('joinRoom').onclick = async ()=>{ if(isPublic) await loadServers(); Net.meta = {}; await enterCode(); if(roomRole==='guest') netStatus('Connected when the host starts a game. Room '+roomCode); };
 $('multiBtn').onclick = ()=>{ show('rooms'); tab('list'); };
 </script>
 </body>
