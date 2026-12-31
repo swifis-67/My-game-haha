@@ -210,7 +210,7 @@ body.faded #move,body.faded #abilities{opacity:.55}
 <section id="settings" class="panel"><h2>Settings</h2><p class="panelIntro">Make Ultimate XR feel right for you.</p><div id="opts"></div>
 <label for="serverUrl">Multiplayer server address</label><input id="serverUrl" placeholder="Server address (optional)">
 <label for="tvCode">Connect to TV</label><input id="tvCode" maxlength="4" inputmode="numeric" placeholder="4-digit TV code"><button id="tvBtn">▣ Connect TV</button><div id="tvStatus">Open tv.html on the TV first.</div>
-<button id="airBtn">🎾 Air Sensor</button><button id="airHandBtn">Use this phone as second hand</button>
+<button id="airBtn">📡 Air Sensor controller</button><button id="airHandBtn">Use this phone as second hand</button>
 <button id="install" hidden>Install app</button></section>
 <button id="enter" hidden></button>
 </div>
@@ -1313,8 +1313,17 @@ function arrive(where,reset){
     button('📱 Phone',()=>openPhone()); button('🎙 Voice',()=>toggleMic()); button('⛶ Full screen',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()); }
 }
 function button(text,down,up=()=>{}){
-  const b = document.createElement('button'); b.textContent = text; $('abilities').append(b); hold(b,down,up); return b;
+  const b = document.createElement('button'); b.textContent = text; $('abilities').append(b); hold(b,down,up); b.airDown = down; b.airUp = up; return b;
 }
+window.airHooks = {                              // Air Sensor phones drive the normal controls
+  aim(i,x,y){ hands[i?0:1].aim.set(x*.95,y*.95); },
+  swing(i){                                       // i: 0 = right hand, 1 = left
+    (mocap.swings ||= [null,null])[i] = {t:performance.now(),vx:0,vy:4,s:7};
+    if(place==='hub'||place==='room') return tap(hands[i?0:1].aim);
+    const b = $('abilities').firstElementChild; if(b?.airDown){ b.airDown(); setTimeout(b.airUp,150); }
+  },
+  walk(go,x=0){ stickSet(go?x*.6:0,go?-1:0); }
+};
 function teleport(){
   const f = $('flash'); f.style.transition = 'none'; f.style.opacity = 1; f.offsetWidth;
   f.style.transition = 'opacity .6s'; f.style.opacity = 0;
@@ -6663,7 +6672,6 @@ function tvFrame(now){
   if(!tvCode || now-tvDrawn<33) return;
   tvDrawn = now;
   tvG.fillStyle = '#000'; const W = tvView.width, H = tvView.height; tvG.fillRect(0,0,W,H);
-  if(window.airDraw) return window.airDraw(tvG,W,H);
   if(!place) return tvText('Press ENTER GAME on your phone',H/2,24);
   const src = renderer.domElement, k = Math.min(W/src.width,H/src.height);
   const w = src.width*k, h = src.height*k, x = (W-w)/2, y = (H-h)/2;
