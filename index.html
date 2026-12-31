@@ -6829,25 +6829,39 @@ function renderGroupGames(groupId,room=false){
   $('games').textContent='';
   def.games.forEach(([id,label,color])=>{
     const kind=id==='dub'?'external':(id in GAMES?'game':'mode');
-    addExperienceCard($('games'),label,kind,id==='dub'?'dub.html':id,'mr',room);
+    // These are selectable games inside 3D worlds/collections, not the passthrough MR shell.
+    addExperienceCard($('games'),label,kind,id==='dub'?'dub.html':id,'vr',room);
   });
   show('pick');
 }
+function enterMRFromMenu(){
+  // Preserve the original MR pipeline: enter the 3D hub, render a frame, then
+  // invoke the original mrBtn handler which captures the world and calls startMR().
+  startWith(()=>{
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(window.mrOn) return;
+      if(vr) setVR(false);
+      $('mrBtn').click();
+    }));
+  });
+}
 function renderAllExperiences(filter='all',room=false){
   $('games').textContent='';
-  const modes={ar:['AR Experiences','Place digital experiences into your real surroundings.'],vr:['VR Experiences','Step into immersive 3D worlds.'],mr:['MR Experiences','Blend your surroundings with interactive virtual worlds.'],all:['Explore Experiences','Choose any experience to begin your adventure.']};
+  const modes={ar:['AR Experiences','Augmented experiences that use your real surroundings.'],vr:['VR & 3D Worlds','Explore fully virtual worlds and body-tracking game collections.'],mr:['Mixed Reality','Enter your original mixed-reality world and bring floating apps into your real room.'],all:['Explore Experiences','Choose any experience to begin your adventure.']};
   const [heading,intro]=modes[filter]||modes.all; $('pickHeading').textContent=room?'Choose a game for your room':heading; $('pickIntro').textContent=room?'Room code: '+(roomCode||'creating…')+' · Share this code, then choose a game for everyone.':intro;
-  // Standalone hand-controlled games launch directly after their loading screen.
+  // Standalone hand-controlled games are 3D/VR worlds.
   Object.entries(GAMES).forEach(([id,g])=>{ if(filter==='all'||filter==='vr') addExperienceCard($('games'),g.icon+' '+g.name,'game',id,'vr',room); });
-  // Collections open a proper selection screen with every game inside the collection.
-  Object.entries({...NEW_ROOMS,...MORE_ROOMS}).forEach(([id,g])=>{
-    const mode=(id==='football'||id==='sports'||id==='tag'||id==='lights'||id==='cars')?'mr':'vr';
-    if(filter==='all'||filter===mode) { const b=document.createElement('button'); b.textContent=g.icon+' '+g.name+'  ›'; b.dataset.mode=mode; b.onclick=()=>renderGroupGames(id,room); $('games').append(b); }
+  // All room collections below are virtual 3D worlds. Body Sports uses body tracking,
+  // but it is not the passthrough MR mode.
+  if(filter==='all'||filter==='vr') Object.entries({...NEW_ROOMS,...MORE_ROOMS}).forEach(([id,g])=>{
+    const b=document.createElement('button'); b.textContent=g.icon+' '+g.name+'  ›'; b.dataset.mode='vr'; b.onclick=()=>renderGroupGames(id,room); $('games').append(b);
   });
-  if(filter==='all'||filter==='ar'){
-    addExperienceCard($('games'),'👻 GRANNY HOUSE · AR','external','horror.html','ar',room);
+  if(filter==='all'||filter==='ar') addExperienceCard($('games'),'👻 GRANNY HOUSE · AR','external','horror.html','ar',room);
+  if(filter==='all') addExperienceCard($('games'),'🎙 DUB STAGE','external','dub.html','vr',room);
+  if(filter==='mr'){
+    const b=document.createElement('button'); b.textContent='🌀 ENTER MIXED REALITY'; b.dataset.mode='mr';
+    b.onclick=()=>enterMRFromMenu(); $('games').append(b);
   }
-  if(filter==='all'||filter==='mr') addExperienceCard($('games'),'🎙 DUB STAGE','external','dub.html','mr',room);
   show('pick');
 }
 function openExperienceShelf(mode){ renderAllExperiences(mode,false); }
@@ -6866,7 +6880,7 @@ function openLibrary(){
 function openRoomGamePicker(){ renderAllExperiences('all',true); }
 $('arHomeBtn').onclick=()=>openExperienceShelf('ar');
 $('vrHomeBtn').onclick=()=>openExperienceShelf('vr');
-$('mrHomeBtn').onclick=()=>openExperienceShelf('mr');
+$('mrHomeBtn').onclick=enterMRFromMenu;
 $('soloBtn').onclick=()=>openExperienceShelf('all');
 $('libraryBtn').onclick=openLibrary;
 $('multiBtn').onclick=()=>{show('rooms');tab('list');};
