@@ -1,20 +1,34 @@
 // NEON SLASH: saber rhythm game. Body mode = hand sabers, Leg phone = kicks, touch = backup.
 (()=>{
-const $ = id => document.getElementById(id), BPM = 110, BEAT = 60/BPM, SPEED = 8, SONG = 90;
+const $ = id => document.getElementById(id), BPM = 110, BEAT = 60/BPM;
 const el = (tag,css,text='') => { const e = document.createElement(tag); e.style.cssText = css; e.textContent = text; return e; };
 let running = false;
+const cfg = {speed:'Normal',notes:'Normal',volume:'High',length:'90s',kicks:'On',vr:'Off'};
+const LIST = {speed:['Slow','Normal','Fast'],notes:['Easy','Normal','Hard'],volume:['Off','Low','High'],length:['60s','90s','150s'],kicks:['On','Off'],vr:['Off','On']};
+const NAMES = {speed:'Block speed',notes:'Difficulty',volume:'Volume',length:'Song length (next game)',kicks:'Leg kicks',vr:'VR split view'};
+try{ Object.assign(cfg,JSON.parse(localStorage.getItem('neonCfg'))); }catch(e){}
 
 async function play(){
   if(running) return; running = true;
   const root = el('div','position:fixed;inset:0;z-index:9000;background:#07030f;touch-action:none');
   const hud = el('div','position:absolute;top:12px;width:100%;text-align:center;color:#fff;font:bold 16px sans-serif;pointer-events:none','Loading...');
   const exit = el('button','position:absolute;top:44px;left:12px;padding:10px','← Back');
-  const split = el('button','position:absolute;top:44px;right:12px;padding:10px','VR split: off');
-  const audio = new AudioContext();
+    const audio = new AudioContext(), master = audio.createGain(), LEN = parseInt(cfg.length); master.connect(audio.destination);
+  const gear = el('button','position:absolute;top:44px;left:50%;transform:translateX(-50%);padding:10px','⚙️ Settings');
+  const menu = el('div','position:absolute;top:96px;left:10%;right:10%;max-height:70%;overflow:auto;display:none;background:#1b1033;border-radius:14px;padding:10px');
+  const draw = ()=>{
+    master.gain.value = {Off:0,Low:.4,High:1}[cfg.volume]; stereo = cfg.vr==='On'; menu.textContent = '';
+    const row = (text,go)=>{ const b = el('button','display:block;width:100%;margin:4px 0;padding:10px',text); b.onclick = go; menu.append(b); };
+    for(const k in cfg) row(NAMES[k]+': '+cfg[k],()=>{ cfg[k] = LIST[k][(LIST[k].indexOf(cfg[k])+1)%LIST[k].length]; try{ localStorage.setItem('neonCfg',JSON.stringify(cfg)); }catch(e){} draw(); });
+    row('🦵 Leg phone: '+window.legText(),()=>{ $('legsBtn').click(); draw(); });
+  };
+  gear.onclick = async ()=>{ const open = menu.style.display==='none'; menu.style.display = open?'block':'none';
+    if(open){ draw(); await audio.suspend(); } else await audio.resume(); };
+  const timer = setInterval(()=>{ if(menu.style.display!=='none') draw(); },1000);
   let gone = false, stereo = false, r, oldZ;
   const box = $('mocapBox');
-  exit.onclick = ()=>{ gone = true; running = false; audio.close(); r?.dispose(); r?.forceContextLoss(); if(box) box.style.zIndex = oldZ; root.remove(); };
-  root.append(hud,exit,split); document.body.append(root);
+  exit.onclick = ()=>{ gone = true; running = false; clearInterval(timer); audio.close(); r?.dispose(); r?.forceContextLoss(); if(box) box.style.zIndex = oldZ; root.remove(); };
+  root.append(hud,exit,gear,menu); document.body.append(root);
   if(box){ oldZ = box.style.zIndex; box.style.zIndex = 9001; }
   let T;
   try{ T = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'); }
@@ -38,15 +52,15 @@ async function play(){
   const point = e => { touch = {x:(e.clientX/innerWidth-.5)*3.4, y:(.5-e.clientY/innerHeight)*2.4}; };
   r.domElement.onpointerdown = r.domElement.onpointermove = e => { if(e.buttons) point(e); };
   r.domElement.onpointerup = ()=> touch = null;
-  split.onclick = ()=>{ stereo = !stereo; split.textContent = 'VR split: '+(stereo?'on':'off'); };
+  draw();
 
   function tone(f,t,len,type,vol){
     const o = audio.createOscillator(), g = audio.createGain(); o.type = type; o.frequency.value = f;
     g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+len);
-    o.connect(g).connect(audio.destination); o.start(t); o.stop(t+len);
+    o.connect(g).connect(master); o.start(t); o.stop(t+len);
   }
   const bass = [55,55,65.4,49];
-  for(let b=0;b*BEAT<SONG;b++){ const t = start+b*BEAT;
+  for(let b=0;b*BEAT<LEN;b++){ const t = start+b*BEAT;
     tone(110,t,.15,'sine',.5); tone(bass[(b>>2)%4],t+BEAT/2,.2,'sawtooth',.15); tone([440,523,659,587][b%4],t,.12,'square',.04); }
 
   function addNote(time,legsOn,handsOn){
@@ -61,7 +75,7 @@ async function play(){
     if(gone) return; requestAnimationFrame(frame);
     const dt = Math.max(.001,(now-last)/1000); last = now;
     const t = audio.currentTime, {mocap,legCam} = window.XR;
-    const pose = mocap.on && mocap.pose, legsOn = now-(legCam.ptsAt||0)<1000 && !!legCam.pts;
+    const pose = mocap.on && mocap.pose, legsOn = cfg.kicks==='On' && now-(legCam.ptsAt||0)<1000 && !!legCam.pts;
 
     // hands: body camera first, then touch
     let targets = null;
@@ -81,10 +95,10 @@ async function play(){
         const up = len<legBase[i]*.75; if(up && !kickUp[i]) kickAt[i] = now; kickUp[i] = up; } }
 
     // one new note every beat, 2.5 s before it arrives
-    while(start+next*BEAT < t+2.5 && next*BEAT<SONG){ if(next>3) addNote(start+next*BEAT,legsOn,!!pose || !legsOn); next++; }
+    while(start+next*BEAT < t+2.5 && next*BEAT<LEN){ if(next>3 && (cfg.notes==='Hard' || cfg.notes==='Normal' && next%4!==3 || next%2===0)) addNote(start+next*BEAT,legsOn,!!pose || !legsOn); next++; }
 
     for(let i=notes.length-1;i>=0;i--){
-      const n = notes[i], z = (t-n.time)*SPEED; n.o.position.set(n.x,n.y,z); if(!n.leg) n.o.rotation.z += dt;
+      const n = notes[i], z = (t-n.time)*{Slow:6,Normal:8,Fast:11}[cfg.speed]; n.o.position.set(n.x,n.y,z); if(!n.leg) n.o.rotation.z += dt;
       let hit = false;
       if(Math.abs(t-n.time)<.22){
         const s = sabers[n.side];
@@ -94,7 +108,7 @@ async function play(){
       else if(t-n.time>.22) combo = 0; else continue;
       scene.remove(n.o); n.o.material.dispose(); notes.splice(i,1);
     }
-    const done = t>start+SONG+1;
+    const done = t>start+LEN+1;
     hud.textContent = done ? `Finished! Score ${score}. Press Back.` : `NEON SLASH · ${score} · x${combo} · ${pose?'Body ✅':'Touch'}${legsOn?' · Legs ✅':''}`;
 
     const W = root.clientWidth, H = root.clientHeight; r.setSize(W,H); r.setScissorTest(stereo);

@@ -1464,6 +1464,9 @@ const handGaits = [makeGait(0.07),makeGait(0.07)];
 let handPace = 0, handJumpWait = 0;
 const handTrail = [[],[]];
 const legCam = window.legCam = {ws:null,walk:0,seen:-1e9};
+const legText = () => !legCam.ws ? 'Connect' : !legCam.up ? 'Connecting to server…' : (legCam.paired?'Paired ✓ ':'Code ')+legCam.code;
+const legRedraw = () => { if($('opts').children.length) drawOpts(); if($('gameSettingsOptions').children.length) drawGameSettings(); };
+window.legText = legText;
 const pace = () => performance.now()-legCam.seen<600 ? legCam.walk : mocap.on ? mocap.walk : handPace;
 $('legsBtn').onclick = ()=>{
   if(legCam.ws){ legCam.manualStop=true; const old=legCam.ws; legCam.ws=null; try{old.close();}catch(e){} $('legsBtn').textContent='🦵 Leg phone'; say('Leg phone disconnected.'); return; }
@@ -1473,14 +1476,14 @@ $('legsBtn').onclick = ()=>{
   const code = String(Math.floor(100000+Math.random()*900000)), label = t=>$('legsBtn').textContent = '🦵 '+t;
   const connect = ()=>{
     const ws = legCam.ws = new WebSocket(url);
-    ws.onopen = ()=>{ ws.send(JSON.stringify({k:'join',code,legs:true})); label(code); say('Dusre phone par /legs.html kholo. Code: '+code); };
+    ws.onopen = ()=>{ legCam.up = true; legCam.code = code; legCam.paired = false; legRedraw(); ws.send(JSON.stringify({k:'join',code,legs:true})); label(code); say('Dusre phone par /legs.html kholo. Code: '+code); };
     ws.onmessage = e=>{
       const d = JSON.parse(e.data);
-      if(d.k==='ready') label(code+' ✓');
-      if(d.k==='left') label(code);
+      if(d.k==='ready'){ label(code+' ✓'); legCam.paired = true; legRedraw(); }
+      if(d.k==='left'){ label(code); legCam.paired = false; legRedraw(); }
       if(d.k==='hands') takeHands(d.list); if(d.k==='legs'){ if(d.pts){ legCam.pts = d.pts; legCam.aspect = d.a; legCam.ptsAt = performance.now(); } legCam.walk = Math.max(0,Math.min(1.8,Number(d.walk)||0)); legCam.seen = performance.now(); legCam.arms = d.arms; legCam.f = d.f; legCam.feet = d.feet; legCam.el = d.el; legBody(d); if(d.jump) handJump(); }
     };
-    ws.onclose = ()=>{ if(legCam.manualStop){ legCam.ws=null; label('Connect'); return; } label(code+' …'); setTimeout(connect,2000); };
+    ws.onclose = ()=>{ legCam.up = legCam.paired = false; legRedraw(); if(legCam.manualStop){ legCam.ws=null; label('Connect'); return; } label(code+' …'); setTimeout(connect,2000); };
   };
   connect();
 };
@@ -6752,7 +6755,7 @@ function drawOpts(){
   add('Bot difficulty: '+$('levelBtn').textContent.replace('🤖 ',''),()=>{ $('levelBtn').onclick(); drawOpts(); },'Changes the challenge level');
   add('Head tracking: '+(headOn?'On':'Off'),()=>{ $('headBtn').onclick(); drawOpts(); },'Use body/head tracking where supported');
   add('Body camera: '+(mocap.on?'On':'Off'),()=>{ if(mocap.on) stopBody(); else startBody(); drawOpts(); },'Use the phone camera for full-body games');
-  add('Leg phone: '+(legCam.ws?'Connected':'Connect'),()=>{ $('legsBtn').onclick(); drawOpts(); },'Connect a second phone running legs.html');
+  add('Leg phone: '+legText(),()=>{ $('legsBtn').onclick(); drawOpts(); },'Connect a second phone running legs.html');
   add('VR mode: '+(vr?'On':'Off'),async()=>{ await setVR(!vr); drawOpts(); },'Toggle immersive VR view');
   add('Motion controls: '+(motionOn?'On':'Off'),async()=>{ await $('motion').onclick(); drawOpts(); },'Use the phone gyroscope');
   add('Fullscreen: '+(document.fullscreenElement?'On':'Off'),async()=>{ try{ if(document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen?.(); }catch(e){} drawOpts(); },'Expand the game to fill your screen');
@@ -6763,7 +6766,7 @@ function drawGameSettings(){
   const box=$('gameSettingsOptions'); box.textContent='';
   const add=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;box.append(b);};
   add('🌀 VR mode: '+(vr?'ON':'OFF'),async()=>{await setVR(!vr);drawGameSettings();});
-  add('🦵 Leg phone: '+(legCam.ws?'CONNECTED':'CONNECT'),()=>{$('legsBtn').onclick();drawGameSettings();});
+  add('🦵 Leg phone: '+legText(),()=>{$('legsBtn').onclick();drawGameSettings();});
   add('🧍 Body tracking: '+(mocap.on?'ON':'OFF'),()=>{if(mocap.on)stopBody();else startBody();drawGameSettings();});
   add('🙂 Head tracking: '+(headOn?'ON':'OFF'),()=>{$('headBtn').onclick();drawGameSettings();});
   add('📱 Motion controls: '+(motionOn?'ON':'OFF'),async()=>{await $('motion').onclick();drawGameSettings();});
