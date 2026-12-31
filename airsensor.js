@@ -19,7 +19,9 @@ addEventListener('devicemotion',e=>{
 
 function loop(){
   if(!on) return;
-  if(!helper){ window.airHooks.aim(0,hands[0].x,hands[0].y); if(hands[1].on) window.airHooks.aim(1,hands[1].x,hands[1].y); }
+  if(!helper){
+    const menu = document.getElementById('gameSettings').classList.contains('open') || document.getElementById('settings').checkVisibility?.({visibilityProperty:true,opacityProperty:true});
+    ui.style.display = menu ? 'none' : 'flex'; window.airHooks.aim(0,hands[0].x,hands[0].y); if(hands[1].on) window.airHooks.aim(1,hands[1].x,hands[1].y); }
   requestAnimationFrame(loop);
 }
 function link(code){
@@ -43,10 +45,11 @@ async function open(asHelper){
   helper=asHelper; side=asHelper?1:0; zero=null; hands[1].on=false;
   if(on) close();
   ui = document.createElement('div');
-  ui.style.cssText = 'position:fixed;z-index:5000;left:0;right:0;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;padding:8px;background:#0d1b33dd;color:#fff;font:15px system-ui;'+(asHelper?'top:0;bottom:0;align-content:center':'top:0');
+  ui.style.cssText = 'position:fixed;z-index:5000;left:0;right:0;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;padding:8px;background:#0d1b33dd;color:#fff;font:15px system-ui;'+(asHelper?'top:0;bottom:0;align-content:center':'');
+  if(!asHelper) ui.style.cssText += ';right:auto;left:6px;top:50%;transform:translateY(-50%);flex-direction:column;width:76px;border-radius:14px;font-size:12px';
   ui.innerHTML = (asHelper?'<p style="width:100%;text-align:center">Left hand: swing this phone.</p>':'')+'<button id="airZero">Centre</button>'+(asHelper?'':'<button id="airWalk">Hold to walk</button><button id="airUse">Use</button>')+'<button id="airExit">Exit air</button>';
   document.body.append(ui);
-  ui.querySelectorAll('button').forEach(b=>b.style.cssText='padding:12px 16px;border-radius:12px;border:1px solid #fff5;background:#26406a;color:#fff;touch-action:none;user-select:none');
+  ui.querySelectorAll('button').forEach(b=>b.style.cssText='padding:10px 6px;width:'+(asHelper?'auto':'100%')+';border-radius:12px;border:1px solid #fff5;background:#26406a;color:#fff;touch-action:none;user-select:none');
   ui.querySelector('#airZero').onclick = ()=>{ if(ang) zero={a:ang.alpha,b:ang.beta}; };
   ui.querySelector('#airExit').onclick = close;
   if(!asHelper){
