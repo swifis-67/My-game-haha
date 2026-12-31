@@ -3,7 +3,12 @@ import http from 'http'; import fs from 'fs'; import path from 'path';
 import {fileURLToPath} from 'url'; import {WebSocketServer} from 'ws';
 const root = path.dirname(fileURLToPath(import.meta.url));
 const types = {'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png','.css':'text/css','.webmanifest':'application/manifest+json'};
+const meta = new Map();                    // public rooms, by code
 const web = http.createServer((q,r)=>{
+  if(q.url.startsWith('/api/rooms')){
+    r.writeHead(200,{'content-type':'application/json','access-control-allow-origin':'*','cache-control':'no-store'});
+    return r.end(JSON.stringify([...meta].filter(([code])=>rooms.get(code)?.length===1).map(([code,name])=>({code,name}))));
+  }
   if(q.url.startsWith('/api/yt?')){                       // YouTube search: the key stays on the server
     const reply = (code,d)=>{ r.writeHead(code,{'content-type':'application/json'}); r.end(JSON.stringify(d)); };
     if(!process.env.YT_KEY) return reply(500,{error:'Add YT_KEY in Render settings'});
@@ -54,6 +59,7 @@ new WebSocketServer({server:web,maxPayload:65536}).on('connection',ws=>{
       const key = (d.arena===true?'A':d.legs===true?'L':'')+d.code, list = rooms.get(key) || [];
       if(list.length>1) return send(ws,{k:'full'});
       list.push(ws); rooms.set(key,list); room = key;
+      if(d.pub===true && key===d.code && list.length===1){ ws.host = true; meta.set(key,String(d.name||'Player').slice(0,16)); }
       if(list.length===2) for(const x of list) send(x,{k:'ready'});
       return;
     }
@@ -82,7 +88,7 @@ new WebSocketServer({server:web,maxPayload:65536}).on('connection',ws=>{
   });
   ws.on('close',()=>{
     if(ws.dub) return dubLeave(ws);
-    if(!room) return; const list = (rooms.get(room)||[]).filter(x=>x!==ws);
+    if(!room) return; if(ws.host) meta.delete(room); const list = (rooms.get(room)||[]).filter(x=>x!==ws);
     if(list.length){ rooms.set(room,list); send(list[0],{k:'left'}); list[0].hist = []; } else rooms.delete(room);
   });
 });

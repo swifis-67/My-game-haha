@@ -12,7 +12,7 @@ window.Net = (()=>{
       dataChannel:{get bufferedAmount(){ return ws.bufferedAmount; }}};
     const sock = ws = new WebSocket(url); N.on = true; N.buf = []; N.rtt = 1e9;
     const ping = () => conn.send({k:'ping',c:performance.now()});
-    sock.onopen = ()=>{ conn.send({k:'join',code}); ping(); timer = setInterval(()=>{ N.rtt *= 1.2; ping(); },2000); };
+    sock.onopen = ()=>{ conn.send({k:'join',code,...N.meta}); ping(); timer = setInterval(()=>{ N.rtt *= 1.2; ping(); },2000); };
     sock.onmessage = e=>{
       const d = JSON.parse(e.data);
       if(d.k==='pong'){ const t = performance.now(), rtt = t-d.c; if(rtt<=N.rtt){ N.rtt = rtt; N.offset = d.s+rtt/2-t; } return; }

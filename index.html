@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Ultimate Heroes AR</title>
+<title>Main Menu</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#2a1f5c">
 <meta name="mobile-web-app-capable" content="yes">
@@ -44,6 +44,48 @@ body.vr #top{right:auto;left:50%;transform:translateX(-50%)}
 #pedals button{font-size:13px}#pedals .ga{background:#1b8a3acc;font-size:18px}#pedals .br{background:#c62828cc}#pedals button.on{filter:brightness(1.7);transform:scale(.95)}
 body.vr #drivePad{display:none!important}
 body.car-drive #abilities{left:170px;right:8px;top:92px;bottom:auto;justify-content:flex-end;flex-wrap:wrap}body.car-drive #abilities button{font-size:11px;min-width:0;padding:6px 8px}
+
+#title{position:fixed;inset:0;height:100dvh;overflow:hidden;display:block;padding:0;background:none}
+#bg{position:absolute;inset:-20px;background:#0d3b66 url(map.jpg) center/cover;transition:filter .5s}
+#title.sub #bg{filter:blur(7px) brightness(.65)}
+#title button{min-height:44px;font-size:16px;cursor:pointer}
+#title .corner{position:absolute;top:max(10px,env(safe-area-inset-top));z-index:2}
+#sndBtn{left:10px}#backBtn{left:70px;visibility:hidden}#title.sub #backBtn{visibility:visible}#setBtn{right:10px}
+#main{position:absolute;left:50%;top:50%;display:flex;flex-direction:column;gap:14px;width:min(280px,46vw);transform:translate(-50%,-50%);transition:top .55s,opacity .4s}
+#title #main button{font-size:22px;padding:14px;background:#ffb000;color:#1d2344;border-color:#fff;box-shadow:0 5px 0 #a85f00}
+#title.sub #main{top:-30%;opacity:0;pointer-events:none}
+#nameBox{position:absolute;right:14px;top:68%;display:flex;flex-direction:column;gap:4px;width:min(180px,24vw);font-weight:700;text-shadow:0 1px 3px #000;transition:opacity .3s}
+#title.sub #nameBox{opacity:0;pointer-events:none}
+#title input{box-sizing:border-box;width:100%;padding:10px;font-size:16px;border-radius:12px;border:2px solid #fff;background:#fff;color:#222;user-select:text;-webkit-user-select:text}
+.panel{position:absolute;left:50%;top:64px;bottom:10px;width:min(620px,94vw);overflow:auto;display:flex;flex-direction:column;gap:8px;text-align:center;transform:translate(-50%,40px);opacity:0;visibility:hidden;transition:.45s}
+.panel.open{transform:translate(-50%,0);opacity:1;visibility:visible}
+.panel>*{flex:none}.panel h2{margin:0;font-size:28px;text-shadow:0 2px 5px #000}
+#rooms,#settings{width:min(360px,90vw)}
+#games,#opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+#opts{grid-template-columns:1fr}
+#title #games button{min-height:74px}
+body.joyRight #move{left:auto;right:18px}body.joyRight #abilities{right:auto;left:8px;justify-content:flex-start}
+body.btnBig #abilities button{font-size:17px;padding:13px 15px}body.btnSmall #abilities button{font-size:11px;padding:5px 7px}
+body.faded #move,body.faded #abilities{opacity:.55}
+@media(prefers-reduced-motion:reduce){#title *{transition:none!important}}
+
+#bg{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%201024%20432%22%20preserveAspectRatio%3D%22xMidYMid%20slice%22%3E%3Crect%20width%3D%221024%22%20height%3D%22432%22%20fill%3D%22%238fd0ee%22/%3E%3Cg%20fill%3D%22%23eef8fb%22%3E%3Cellipse%20cx%3D%22700%22%20cy%3D%22150%22%20rx%3D%2290%22%20ry%3D%2235%22/%3E%3Ccircle%20cx%3D%22715%22%20cy%3D%22120%22%20r%3D%2242%22/%3E%3C/g%3E%3Cpath%20d%3D%22M640%20212Q780%20170%20880%20110Q960%20120%201024%20170V212Z%22%20fill%3D%22%235f9e7a%22/%3E%3Crect%20y%3D%22208%22%20width%3D%221024%22%20height%3D%22110%22%20fill%3D%22%231fa7c9%22/%3E%3Cpath%20d%3D%22M0%20296Q250%20270%20520%20308T1024%20300V330H0Z%22%20fill%3D%22%23e8fbff%22/%3E%3Cpath%20d%3D%22M0%20310Q250%20284%20520%20322T1024%20314V432H0Z%22%20fill%3D%22%23f6d699%22/%3E%3Cpath%20d%3D%22M922%20265L935%20360%22%20stroke%3D%22%237a5230%22%20stroke-width%3D%225%22/%3E%3Cpath%20d%3D%22M858%20280Q910%20205%20990%20262Q920%20255%20858%20280%22%20fill%3D%22%23f08a3c%22/%3E%3Cg%20transform%3D%22translate%280%200%29%22%3E%3Cpath%20d%3D%22M40%20440Q70%20250%2045%2070%22%20stroke%3D%22%238a5a34%22%20stroke-width%3D%2220%22%20fill%3D%22none%22/%3E%3Cg%20fill%3D%22%233f8f3a%22%3E%3Cpath%20d%3D%22M45%2070Q120%200%20230%2060Q130%2040%2045%2070%22/%3E%3Cpath%20d%3D%22M45%2070Q130%2070%20160%20170Q100%2090%2045%2070%22/%3E%3Cpath%20d%3D%22M45%2070Q20%20-30%20130%20-30Q70%200%2045%2070%22/%3E%3Cpath%20d%3D%22M45%2070Q-20%2020%20-60%2090Q0%2060%2045%2070%22/%3E%3C/g%3E%3C/g%3E%3Cg%20transform%3D%22translate%281024%200%29%20scale%28-1%201%29%22%3E%3Cpath%20d%3D%22M40%20440Q70%20250%2045%2070%22%20stroke%3D%22%238a5a34%22%20stroke-width%3D%2220%22%20fill%3D%22none%22/%3E%3Cg%20fill%3D%22%233f8f3a%22%3E%3Cpath%20d%3D%22M45%2070Q120%200%20230%2060Q130%2040%2045%2070%22/%3E%3Cpath%20d%3D%22M45%2070Q130%2070%20160%20170Q100%2090%2045%2070%22/%3E%3Cpath%20d%3D%22M45%2070Q20%20-30%20130%20-30Q70%200%2045%2070%22/%3E%3Cpath%20d%3D%22M45%2070Q-20%2020%20-60%2090Q0%2060%2045%2070%22/%3E%3C/g%3E%3C/g%3E%3Cg%20fill%3D%22%232f7a46%22%3E%3Cpath%20d%3D%22M0%20432Q10%20340%2040%20380Q70%20330%2075%20390Q120%20380%20100%20432Z%22/%3E%3Cpath%20d%3D%22M1024%20432Q1000%20300%20970%20370Q930%20300%20935%20400Q880%20370%20900%20432Z%22/%3E%3C/g%3E%3C/svg%3E") center/cover}
+#title .corner{width:58px;height:58px;padding:0;border-radius:50%;border:0;background:#fff;color:#2b3440;font-size:26px;box-shadow:0 4px 10px #0004}
+#title #backBtn{left:78px;width:auto;border-radius:29px;padding:0 16px;font-size:16px}
+#main{left:max(16px,5vw);top:58%;transform:translateY(-50%);width:min(400px,58vw);gap:4.5vh}
+#title #main button{display:flex;align-items:center;gap:22px;height:min(108px,25vh);padding:0 30px;border:0;border-radius:18px;font-size:clamp(18px,3.6vw,30px);background:#fff;color:#2b3440;box-shadow:0 6px 14px #0004}
+#title #main #multiBtn{background:#1877f2;color:#fff}
+#main button::before{content:"";border-left:28px solid;border-top:18px solid transparent;border-bottom:18px solid transparent}
+#title,#title *{touch-action:pan-y}
+.panel{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#title #rooms{width:min(520px,94vw);box-sizing:border-box;background:#fff;color:#222;border-radius:18px;padding:12px;bottom:auto;max-height:calc(100% - 76px)}
+#rooms button{border:0;background:#e8edf5;color:#222}
+#tabs{display:flex;gap:6px}#tabs button{flex:1}
+#title #tabs button.on,#title #createRoom,#title #joinRoom{background:#1877f2;color:#fff}
+.tab{display:none;flex-direction:column;gap:8px}.tab.open{display:flex}
+#title #rooms input{border:2px solid #ccd3df}
+#rooms #roomStatus{text-shadow:none;max-width:none}
+#servers{display:flex;flex-direction:column;gap:6px}
 </style>
 </head>
 <body>
@@ -57,7 +99,25 @@ body.car-drive #abilities{left:170px;right:8px;top:92px;bottom:auto;justify-cont
 </div>
 <div id="bodyCursor"></div>
 <div id="flash"></div>
-<div id="title"><img src="icon-192.png" alt="" width="96" height="96"><h1>ULTIMATE HEROES AR</h1><div id="roomPanel"><input id="serverUrl" placeholder="Server address (empty = normal room)"><input id="playerName" maxlength="16" placeholder="Your player name" value="Player"><button id="createRoom">CREATE ONLINE ROOM</button><input id="roomCode" maxlength="6" inputmode="numeric" placeholder="6-digit room code"><button id="joinRoom">JOIN ROOM</button><div id="roomStatus">Play solo with ENTER, or connect with your brother first.</div></div><div id="tvPanel" style="display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin:4px 0"><input id="tvCode" maxlength="4" inputmode="numeric" placeholder="TV code" style="width:90px;font-size:16px;padding:7px;border-radius:10px;border:2px solid #fff;text-align:center"><button id="tvBtn">📺 CONNECT TV</button><div id="tvStatus" style="width:100%;text-align:center;font-size:13px">To play on TV, open tv.html on the TV first.</div></div><button id="enter">ENTER GAME</button><button id="install" hidden>Install app</button><p>Use good light and keep your whole hand in view.</p></div>
+<div id="title">
+<div id="bg"></div>
+<button id="sndBtn" class="corner" aria-label="Sound">🔊</button>
+<button id="backBtn" class="corner">◀ Back</button>
+<button id="setBtn" class="corner" aria-label="Settings">⚙️</button>
+<div id="main"><button id="soloBtn">Single Player</button><button id="multiBtn">Multiplayer</button></div>
+<div id="nameBox"><label for="playerName">Your name</label><input id="playerName" maxlength="16" value="Player"></div>
+<section id="pick" class="panel"><h2>Pick a Game</h2><div id="games"></div></section>
+<section id="rooms" class="panel"><div id="tabs"><button data-t="list">Servers</button><button data-t="code">Join with code</button><button data-t="make">Create server</button></div>
+<div id="t-list" class="tab"><div id="servers"></div><button id="refresh">Refresh</button></div>
+<div id="t-code" class="tab"><input id="roomCode" maxlength="6" inputmode="numeric" placeholder="6-digit room code"><button id="joinRoom">Join</button></div>
+<div id="t-make" class="tab"><button id="kind">Public: everyone can see it</button><button id="createRoom">Create server</button></div>
+<div id="roomStatus"></div><button id="together">Pick a game</button></section>
+<section id="settings" class="panel"><h2>Settings</h2><div id="opts"></div>
+<input id="serverUrl" placeholder="Server address (optional)">
+<input id="tvCode" maxlength="4" inputmode="numeric" placeholder="TV code"><button id="tvBtn">📺 Connect TV</button><div id="tvStatus">Open tv.html on the TV first.</div>
+<button id="install" hidden>Install app</button></section>
+<button id="enter" hidden></button>
+</div>
 
 <script src="net.js"></script>
 <script src="ccworld.js"></script>
@@ -1086,7 +1146,7 @@ async function setVR(on){
 $('vr').onclick = ()=>setVR(!vr);
 function goBack(){ if(place==='mode' && sub==='hotel') return say('You are in the hotel. Use 📱 for games.'); teleport(); if(place==='mode') enterModeRoom(roomOf(sub)); else if(place==='game') enterRoom(game); else enterHub(); }
 function drawViews(){
-  const sharp = +(Math.min(devicePixelRatio, mode===cars && place==='mode' ? 2.2 : mocap.on || mode?.sport || mode?.split ? 0.85 : 1.2)*quality).toFixed(2);
+  const sharp = +(Math.min(devicePixelRatio, mode===cars && place==='mode' ? 2.2 : mocap.on || mode?.sport || mode?.split ? 0.85 : 1.2)*quality*(window.gfxScale||1)).toFixed(2);
   if(renderer.getPixelRatio()!==sharp){ renderer.setPixelRatio(sharp); resize(); }
   if(place==='mode' && mode?.split) return duoViews();
   const w = viewWidth(), h = innerHeight, world = worldNow();
@@ -6486,7 +6546,7 @@ $('tvBtn').onclick = async ()=>{
 };
 setInterval(()=>{                                    // keeps the TV link alive
   if(!tvCode) return;
-  if(tvLinked()) return tvStatus('✅ On TV. Now press ENTER GAME.');
+  if(tvLinked()) return tvStatus('✅ On TV. Now pick a game.');
   if(performance.now()-tvTried>8000) tvDial();
 },1500);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden && tvCode) stayAwake(); });
@@ -6572,6 +6632,93 @@ renderer.setAnimationLoop(now=>{
   const info = (game?'💰 $'+money():'Lobby')+'   ✋ '+seen+onlineLabel+(wanted>0?'   🚨 WANTED':'')+(flying?'   🕊️ FLYING':'')+(mode?'\n'+mode.status():'')+bodyStatus()+'\n'+(messageTime>0?message:'');
   if(info!==shownInfo){ shownInfo = info; $('info').textContent = info; writePanel(info); }
 });
+
+// ================= main menu =================
+const cfg = Object.assign({gfx:'High',joy:'Left',size:'Normal',see:'Off',sound:'On'}, (()=>{ try{ return JSON.parse(localStorage.getItem('menuCfg'))||{}; }catch(e){ return {}; } })());
+const keep = (k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} };
+function applyCfg(){
+  window.gfxScale = {Low:.6,Medium:.8,High:1}[cfg.gfx];
+  document.body.classList.toggle('joyRight',cfg.joy==='Right');
+  document.body.classList.toggle('btnBig',cfg.size==='Big');
+  document.body.classList.toggle('btnSmall',cfg.size==='Small');
+  document.body.classList.toggle('faded',cfg.see==='On');
+  if(muted !== (cfg.sound==='Off')) $('mute').onclick();
+  $('sndBtn').textContent = muted?'🔇':'🔊';
+  keep('menuCfg',JSON.stringify(cfg)); drawOpts();
+}
+function drawOpts(){
+  $('opts').textContent = '';
+  const add = (label,go)=>{ const b = document.createElement('button'); b.textContent = label; b.onclick = go; $('opts').append(b); };
+  for(const [k,label,list] of [['gfx','Graphics',['Low','Medium','High']],['joy','Joystick side',['Left','Right']],['size','Game button size',['Small','Normal','Big']],['see','See-through controls',['Off','On']],['sound','Sound',['On','Off']]])
+    add(label+': '+cfg[k],()=>{ cfg[k] = list[(list.indexOf(cfg[k])+1)%list.length]; applyCfg(); });
+  add('Bot level: '+$('levelBtn').textContent,()=>{ $('levelBtn').onclick(); drawOpts(); });
+  add('Head tracking: '+($('headBtn').textContent.includes('on')?'On':'Off'),()=>{ $('headBtn').onclick(); drawOpts(); });
+}
+function show(id){
+  $('title').classList.toggle('sub',!!id);
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('open',p.id===id));
+}
+function startWith(go){
+  playerName = $('playerName').value.trim().slice(0,16) || 'Player';
+  loadSave(playerName); wake();
+  $('title').style.display = 'none'; $('hud').style.display = 'block';
+  enterHub(); go(); landscape().then(startCamera);
+}
+function card(name,color,go){ const b = document.createElement('button'); b.textContent = name; b.style.background = color; b.onclick = go; $('games').append(b); }
+card('🏨 Grand Hotel','#8e5a2b',()=>startWith(()=>playMode('hotel')));
+for(const [id,g] of Object.entries(GAMES)) card(g.icon+' '+g.name,g.color,()=>startWith(()=>enterRoom(id)));
+for(const [id,g] of Object.entries({...NEW_ROOMS,...MORE_ROOMS})) card(g.icon+' '+g.name,g.color,()=>startWith(()=>enterModeRoom(id)));
+card('👻 Granny House','#3b2a4a',()=>location.href='horror.html');
+card('🎭 Dub Stage','#a83279',()=>location.href='dub.html'+(roomCode?'?code='+roomCode:''));
+card('✌️ 2 Players Camera','#d35400',()=>location.href='two.html');
+$('soloBtn').onclick = ()=>show('pick');
+$('multiBtn').onclick = ()=>show('rooms');
+$('together').onclick = ()=>show('pick');
+$('setBtn').onclick = ()=>{ drawOpts(); show('settings'); };
+$('backBtn').onclick = ()=>show('');
+$('sndBtn').onclick = ()=>{ cfg.sound = muted?'On':'Off'; wake(); applyCfg(); };
+try{ $('playerName').value = localStorage.getItem('menuName') || 'Player'; }catch(e){}
+$('playerName').onchange = ()=>keep('menuName',$('playerName').value.trim());
+$('title').addEventListener('click',()=>{ if(!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(()=>{}); },true);
+applyCfg();
+
+// ---------- server list ----------
+let isPublic = true;
+function serverBase(){
+  let v = $('serverUrl').value.trim() || (location.protocol.startsWith('http')?location.origin:'');
+  if(v && !/^(http|ws)s?:/.test(v)) v = 'https://'+v;
+  return v.replace(/^ws/,'http').replace(/\/+$/,'');
+}
+async function loadServers(){
+  const box = $('servers'); box.textContent = 'Looking for servers...';
+  try{
+    const base = serverBase(), res = await fetch(base+'/api/rooms'), list = await res.json();
+    $('serverUrl').value = base;
+    box.textContent = list.length?'':'No public servers yet. Create one!';
+    for(const r of list){
+      const b = document.createElement('button'); b.textContent = r.name+"'s server  •  Join";
+      b.onclick = ()=>{ $('roomCode').value = r.code; $('joinRoom').onclick(); }; box.append(b);
+    }
+    return true;
+  }catch(e){ box.textContent = 'Server list is offline. Add your server address in Settings.'; return false; }
+}
+function tab(t){
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('open',x.id==='t-'+t));
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
+  netStatus(''); if(t==='list') loadServers();
+}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick = ()=>tab(b.dataset.t));
+$('refresh').onclick = loadServers;
+$('kind').onclick = ()=>{ isPublic = !isPublic; $('kind').textContent = isPublic?'Public: everyone can see it':'Private: only people with the code'; };
+const hostRoom = $('createRoom').onclick, enterCode = $('joinRoom').onclick;
+$('createRoom').onclick = async ()=>{
+  const online = await loadServers();
+  if(isPublic && !online) return netStatus('A public server needs your game server running.');
+  Net.meta = isPublic ? {pub:true,name:$('playerName').value.trim().slice(0,16)||'Player'} : {};
+  await hostRoom();
+};
+$('joinRoom').onclick = async ()=>{ await loadServers(); Net.meta = {}; await enterCode(); };
+$('multiBtn').onclick = ()=>{ show('rooms'); tab('list'); };
 </script>
 </body>
 </html>
