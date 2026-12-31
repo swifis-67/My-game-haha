@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Main Menu</title>
+<title>ULTIMATE XR</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#2a1f5c">
+<meta name="theme-color" content="#07111f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Ultimate Heroes">
+<meta name="apple-mobile-web-app-title" content="Ultimate XR">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;font-family:system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
@@ -46,7 +46,7 @@ body.vr #drivePad{display:none!important}
 body.car-drive #abilities{left:170px;right:8px;top:92px;bottom:auto;justify-content:flex-end;flex-wrap:wrap}body.car-drive #abilities button{font-size:11px;min-width:0;padding:6px 8px}
 
 #title{position:fixed;inset:0;height:100dvh;overflow:hidden;display:block;padding:0;background:none}
-#bg{position:absolute;inset:-20px;background:#0d3b66 url(map.jpg) center/cover;transition:filter .5s}
+#bg{position:absolute;inset:-20px;background:#0d3b66 url(map.webp) center/cover;transition:filter .5s}
 #title.sub #bg{filter:blur(7px) brightness(.65)}
 #title button{min-height:44px;font-size:16px;cursor:pointer}
 #title .corner{position:absolute;top:max(10px,env(safe-area-inset-top));z-index:2}
@@ -86,6 +86,66 @@ body.faded #move,body.faded #abilities{opacity:.55}
 #title #rooms input{border:2px solid #ccd3df}
 #rooms #roomStatus{text-shadow:none;max-width:none}
 #servers{display:flex;flex-direction:column;gap:6px}
+
+/* ===== ULTIMATE XR cozy glass menu ===== */
+#title{color:#f6f8ff;background:#07111f}
+#bg{inset:-18px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%201024%20432%22%20preserveAspectRatio%3D%22xMidYMid%20slice%22%3E%3Crect%20width%3D%221024%22%20height%3D%22432%22%20fill%3D%22%238fd0ee%22/%3E%3Cg%20fill%3D%22%23eef8fb%22%3E%3Cellipse%20cx%3D%22700%22%20cy%3D%22150%22%20rx%3D%2290%22%20ry%3D%2235%22/%3E%3Ccircle%20cx%3D%22715%22%20cy%3D%22120%22%20r%3D%2242%22/%3E%3C/g%3E%3Cpath%20d%3D%22M640%20212Q780%20170%20880%20110Q960%20120%201024%20170V212Z%22%20fill%3D%22%235f9e7a%22/%3E%3Crect%20y%3D%22208%22%20width%3D%221024%22%20height%3D%22110%22%20fill%3D%22%231fa7c9%22/%3E%3Cpath%20d%3D%22M0%20296Q250%20270%20520%20308T1024%20300V330H0Z%22%20fill%3D%22%23e8fbff%22/%3E%3Cpath%20d%3D%22M0%20310Q250%20284%20520%20322T1024%20314V432H0Z%22%20fill%3D%22%23f6d699%22/%3E%3Cpath%20d%3D%22M922%20265L935%20360%22%20stroke%3D%22%237a5230%22%20stroke-width%3D%225%22/%3E%3Cpath%20d%3D%22M858%20280Q910%20205%20990%20262Q920%20255%20858%20280%22%20fill%3D%22%23f08a3c%22/%3E%3Cg%20transform%3D%22translate%280%200%29%22%3E%3Cpath%20d%3D%22M40%20440Q70%20250%2045%2070%22%20stroke%3D%22%238a5a34%22%20stroke-width%3D%2220%22%20fill%3D%22none%22/%3E%3Cg%20fill%3D%22%233f8f3a%22%3E%3Cpath%20d%3D%22M45%2070Q120%200%20230%2060Q130%2040%2045%2070%22/%3E%3Cpath%20d%3D%22M45%2070Q130%2070%20160%20170Q100%2090%2045%2070%22/%3E%3Cpath%20d%3D%22M45%2070Q20%20-30%20130%20-30Q70%200%2045%2070%22/%3E%3Cpath%20d%3D%22M45%2070Q-20%2020%20-60%2090Q0%2060%2045%2070%22/%3E%3C/g%3E%3C/g%3E%3Cg%20transform%3D%22translate%281024%200%29%20scale%28-1%201%29%22%3E%3Cpath%20d%3D%22M40%20440Q70%20250%2045%2070%22%20stroke%3D%22%238a5a34%22%20stroke-width%3D%2220%22%20fill%3D%22none%22/%3E%3Cg%20fill%3D%22%233f8f3a%22%3E%3Cpath%20d%3D%22M45%2070Q120%200%20230%2060Q130%2040%2045%2070%22/%3E%3Cpath%20d%3D%22M45%2070Q130%2070%20160%20170Q100%2090%2045%2070%22/%3E%3Cpath%20d%3D%22M45%2070Q20%20-30%20130%20-30Q70%200%2045%2070%22/%3E%3Cpath%20d%3D%22M45%2070Q-20%2020%20-60%2090Q0%2060%2045%2070%22/%3E%3C/g%3E%3C/g%3E%3Cg%20fill%3D%22%232f7a46%22%3E%3Cpath%20d%3D%22M0%20432Q10%20340%2040%20380Q70%20330%2075%20390Q120%20380%20100%20432Z%22/%3E%3Cpath%20d%3D%22M1024%20432Q1000%20300%20970%20370Q930%20300%20935%20400Q880%20370%20900%20432Z%22/%3E%3C/g%3E%3C/svg%3E") center/cover;filter:blur(1.2px) saturate(.96);animation:uxrDrift 28s ease-in-out infinite alternate}
+#title:before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 68% 34%,rgba(83,122,255,.08),transparent 42%),radial-gradient(ellipse at 18% 85%,rgba(36,210,202,.07),transparent 38%),linear-gradient(180deg,rgba(3,8,19,.02),rgba(3,8,19,.12))}
+#title>*:not(#bg){z-index:1}
+#title .corner{width:46px;height:46px;border:1px solid #ffffff35;background:rgba(12,23,43,.48);color:#fff;box-shadow:0 10px 30px #0004;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);transition:transform .2s,background .2s,border-color .2s}
+#title .corner:active{transform:scale(.92);background:#ffffff30}
+#sndBtn{left:14px}#backBtn{left:70px}#setBtn{right:14px}
+#menuBrand{position:absolute;left:22px;top:18px;display:flex;flex-direction:column;gap:2px;pointer-events:none;text-shadow:0 3px 18px #0009}
+#menuBrand strong{font-size:clamp(17px,2.4vw,25px);letter-spacing:.16em;font-weight:900}
+#menuBrand span{font-size:9px;letter-spacing:.27em;color:#a9c8ec;font-weight:750}
+#menuProfile{position:absolute;right:74px;top:15px;display:flex;align-items:center;gap:8px;max-width:42vw;padding:7px 12px;border:1px solid #ffffff25;border-radius:18px;background:#0b1935a8;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font-size:12px;color:#e8f2ff}
+#menuProfile .avatar{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#6e8cff,#55d6c5);font-size:15px}
+#main{left:50%;top:51%;width:min(760px,92vw);gap:0;align-items:center;transform:translate(-50%,-50%);transition:opacity .35s,transform .5s,top .5s}
+#main .welcome{text-align:center;margin-bottom:22px;text-shadow:0 5px 24px #000b}
+#main .welcome .eyebrow{font-size:10px;letter-spacing:.32em;color:#9bcaff;font-weight:800;margin-bottom:8px}
+#main .welcome h1{font-size:clamp(27px,5.2vw,52px);line-height:1.04;margin:0;font-weight:850;letter-spacing:-.04em}
+#main .welcome p{margin:10px 0 0;color:#d2dff0;font-size:clamp(12px,1.7vw,15px)}
+#modeButtons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:min(650px,100%)}
+#title #modeButtons button{position:relative;overflow:hidden;min-height:126px;padding:17px 12px;border:1px solid #ffffff42;border-radius:22px;color:#fff;background:linear-gradient(145deg,rgba(255,255,255,.18),rgba(13,26,50,.52));box-shadow:0 16px 45px #0004,inset 0 1px 0 #ffffff30;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;font-size:clamp(18px,2.4vw,24px);transition:transform .25s,border-color .25s,box-shadow .25s,background .25s}
+#modeButtons button:before{content:"";position:absolute;inset:-80% -20%;background:linear-gradient(110deg,transparent 38%,rgba(255,255,255,.15) 50%,transparent 62%);transform:translateX(-70%) rotate(12deg);transition:transform .65s}
+#modeButtons button:active{transform:scale(.96)}#modeButtons button:active:before{transform:translateX(70%) rotate(12deg)}
+#modeButtons button .modeIcon{font-size:34px;line-height:1;filter:drop-shadow(0 4px 12px currentColor)}
+#modeButtons button small{font-size:10px;letter-spacing:.08em;color:#d6e4f7;font-weight:600}
+#modeButtons #arHomeBtn{border-color:#67d8d04d}#modeButtons #vrHomeBtn{border-color:#9c8cff55}#modeButtons #mrHomeBtn{border-color:#6bbaff55}
+#modeButtons #arHomeBtn .modeIcon{color:#68e2d3}#modeButtons #vrHomeBtn .modeIcon{color:#b2a1ff}#modeButtons #mrHomeBtn .modeIcon{color:#78caff}
+#quickLinks{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;margin-top:17px}
+#title #quickLinks button{min-height:38px;padding:8px 15px;border:1px solid #ffffff24;border-radius:18px;background:#091a32a8;color:#e9f3ff;font-size:12px;box-shadow:0 8px 24px #0003;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#nameBox{right:50%;top:auto;bottom:16px;transform:translateX(50%);width:min(260px,70vw);display:flex;flex-direction:row;align-items:center;gap:8px;padding:7px 10px;border:1px solid #ffffff24;border-radius:18px;background:#08172bb0;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font-size:11px;color:#c6d7eb}
+#nameBox input{flex:1;min-width:0;border:1px solid #ffffff24;border-radius:12px;background:#ffffff12;color:#fff;padding:8px 10px;font-size:13px}
+#title.sub #main{top:45%;transform:translate(-50%,-50%) scale(.94);opacity:0;pointer-events:none}
+#title.sub #nameBox{opacity:0;pointer-events:none}
+.panel{top:72px;bottom:14px;width:min(760px,94vw);gap:12px;padding:18px;box-sizing:border-box;border:1px solid #ffffff2c;border-radius:26px;background:rgba(7,17,34,.72);box-shadow:0 24px 80px #0008;backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px);text-align:left}
+.panel h2{font-size:clamp(22px,3vw,30px);text-align:left;text-shadow:none;letter-spacing:-.03em}
+.panel .panelIntro{margin:-5px 0 4px;color:#b9cbe0;font-size:12px;text-align:left}
+#rooms,#settings{width:min(560px,94vw)}
+#games{grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+#title #games button{min-height:76px;border:1px solid #ffffff35;border-radius:17px;color:#fff!important;font-size:14px;background:linear-gradient(145deg,#263c5a,#101e36)!important;box-shadow:0 8px 22px #0003;white-space:normal;transition:transform .2s,filter .2s}
+#title #games button:active{transform:scale(.97);filter:brightness(1.2)}
+#opts{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#title #opts button,#title #rooms button,#title #settings button{border:1px solid #ffffff30;border-radius:13px;background:rgba(38,58,88,.76);color:#f4f8ff;box-shadow:0 6px 18px #0002;min-height:43px}
+#title #settings input,#title #rooms input{border:1px solid #ffffff30;background:#0c1b31;color:#fff;border-radius:12px;padding:12px}
+#tvStatus{font-size:11px;color:#b7c9df}
+#tabs{display:flex;gap:6px;flex-wrap:wrap}#tabs button{flex:1}
+.tab{display:none;gap:8px;flex-direction:column}.tab.open{display:flex}
+#servers{display:flex;flex-direction:column;gap:7px}
+#loadingScreen{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(24px,6vw,70px);box-sizing:border-box;background:linear-gradient(180deg,rgba(4,9,22,.2),rgba(4,9,22,.92)),url('map.webp') center/cover;opacity:0;visibility:hidden;transition:opacity .45s,visibility .45s;color:#fff}
+#loadingScreen.open{opacity:1;visibility:visible}
+#loadingScreen .loadEyebrow{font-size:10px;letter-spacing:.3em;color:#9dc8ff;font-weight:800}
+#loadingScreen h2{font-size:clamp(28px,6vw,54px);margin:7px 0;font-weight:850;letter-spacing:-.04em}
+#loadingScreen p{margin:0 0 22px;color:#d0dcef;font-size:13px}
+#loadingTrack{height:4px;width:min(460px,100%);border-radius:5px;background:#ffffff25;overflow:hidden}
+#loadingTrack span{display:block;height:100%;width:0;background:linear-gradient(90deg,#5bd8d1,#8d9aff);box-shadow:0 0 16px #70bfff;transition:width 1.15s ease}
+#loadingHint{margin-top:10px;color:#9eb5d0;font-size:10px;letter-spacing:.08em}
+@keyframes uxrDrift{from{transform:scale(1.02) translate3d(-.4%,0,0)}to{transform:scale(1.08) translate3d(.6%,-.5%,0)}}
+@media(max-width:600px){#menuBrand{left:76px;top:20px}#menuBrand strong{font-size:15px}#menuBrand span{font-size:8px}#menuProfile{display:none}#main{top:49%;width:92vw}#main .welcome{margin-bottom:17px}#modeButtons{gap:7px}#title #modeButtons button{min-height:112px;border-radius:17px;padding:12px 5px}#modeButtons button .modeIcon{font-size:29px}#modeButtons button small{font-size:8px}#quickLinks{gap:6px;margin-top:12px}#title #quickLinks button{font-size:11px;padding:7px 11px}#nameBox{bottom:12px}#opts{grid-template-columns:1fr}.panel{top:68px;bottom:10px;padding:14px;border-radius:20px}#games{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-height:520px){#main{top:52%;transform:translate(-50%,-50%) scale(.83)}#main .welcome{margin-bottom:10px}#title #modeButtons button{min-height:86px}#nameBox{display:none}.panel{top:58px}}
+@media(prefers-reduced-motion:reduce){#bg{animation:none!important}#modeButtons button:before{display:none}}
+
 </style>
 </head>
 <body>
@@ -101,23 +161,34 @@ body.faded #move,body.faded #abilities{opacity:.55}
 <div id="flash"></div>
 <div id="title">
 <div id="bg"></div>
-<button id="sndBtn" class="corner" aria-label="Sound">🔊</button>
+<button id="sndBtn" class="corner" aria-label="Toggle sound" title="Toggle sound">🔊</button>
 <button id="backBtn" class="corner">◀ Back</button>
-<button id="setBtn" class="corner" aria-label="Settings">⚙️</button>
-<div id="main"><button id="soloBtn">Single Player</button><button id="multiBtn">Multiplayer</button></div>
-<div id="nameBox"><label for="playerName">Your name</label><input id="playerName" maxlength="16" value="Player"></div>
-<section id="pick" class="panel"><h2>Pick a Game</h2><div id="games"></div></section>
-<section id="rooms" class="panel"><div id="tabs"><button data-t="list">Servers</button><button data-t="code">Join with code</button><button data-t="make">Create server</button></div>
-<div id="t-list" class="tab"><div id="servers"></div><button id="refresh">Refresh</button></div>
-<div id="t-code" class="tab"><input id="roomCode" maxlength="6" inputmode="numeric" placeholder="6-digit room code"><button id="joinRoom">Join</button></div>
-<div id="t-make" class="tab"><button id="kind">Public: everyone can see it</button><button id="createRoom">Create server</button></div>
-<div id="roomStatus"></div><button id="together">Pick a game</button></section>
-<section id="settings" class="panel"><h2>Settings</h2><div id="opts"></div>
-<input id="serverUrl" placeholder="Server address (optional)">
-<input id="tvCode" maxlength="4" inputmode="numeric" placeholder="TV code"><button id="tvBtn">📺 Connect TV</button><div id="tvStatus">Open tv.html on the TV first.</div>
+<div id="menuBrand"><strong>ULTIMATE XR</strong><span>ONE PLATFORM · EVERY REALITY</span></div>
+<div id="menuProfile"><span class="avatar">✦</span><span id="profileName">PLAYER</span></div>
+<button id="setBtn" class="corner" aria-label="Settings" title="Settings">⚙️</button>
+<div id="main">
+  <div class="welcome"><div class="eyebrow">YOUR WORLD IS WAITING</div><h1>Welcome to your<br>next adventure.</h1><p>Choose a reality. Find your experience. Make it yours.</p></div>
+  <div id="modeButtons">
+    <button id="arHomeBtn"><span class="modeIcon">◈</span>PLAY AR<small>REAL WORLD + DIGITAL</small></button>
+    <button id="vrHomeBtn"><span class="modeIcon">◉</span>PLAY VR<small>STEP INTO A NEW WORLD</small></button>
+    <button id="mrHomeBtn"><span class="modeIcon">✧</span>PLAY MR<small>BLEND BOTH WORLDS</small></button>
+  </div>
+  <div id="quickLinks"><button id="soloBtn">✦ Explore Experiences</button><button id="multiBtn">♧ Multiplayer</button><button id="libraryBtn">▤ My Library</button></div>
+</div>
+<div id="nameBox"><label for="playerName">PLAYER</label><input id="playerName" maxlength="16" value="Player" aria-label="Player name"></div>
+<section id="pick" class="panel"><h2 id="pickHeading">Explore Experiences</h2><p class="panelIntro" id="pickIntro">Choose an experience to begin your adventure.</p><div id="games"></div></section>
+<section id="rooms" class="panel"><h2>Multiplayer</h2><p class="panelIntro">Meet friends and join an adventure together.</p><div id="tabs"><button data-t="list">Servers</button><button data-t="code">Join with code</button><button data-t="make">Create server</button></div>
+<div id="t-list" class="tab"><div id="servers"></div><button id="refresh">↻ Refresh servers</button></div>
+<div id="t-code" class="tab"><input id="roomCode" maxlength="6" inputmode="numeric" placeholder="6-digit room code"><button id="joinRoom">Join room</button></div>
+<div id="t-make" class="tab"><button id="kind">Public: everyone can see it</button><button id="createRoom">＋ Create server</button></div>
+<div id="roomStatus"></div><button id="together">Choose a game</button></section>
+<section id="settings" class="panel"><h2>Settings</h2><p class="panelIntro">Make Ultimate XR feel right for you.</p><div id="opts"></div>
+<label for="serverUrl">Multiplayer server address</label><input id="serverUrl" placeholder="Server address (optional)">
+<label for="tvCode">Connect to TV</label><input id="tvCode" maxlength="4" inputmode="numeric" placeholder="4-digit TV code"><button id="tvBtn">▣ Connect TV</button><div id="tvStatus">Open tv.html on the TV first.</div>
 <button id="install" hidden>Install app</button></section>
 <button id="enter" hidden></button>
 </div>
+<div id="loadingScreen" aria-live="polite"><div class="loadEyebrow">ULTIMATE XR · PREPARING EXPERIENCE</div><h2 id="loadingTitle">Entering your world</h2><p id="loadingDescription">Getting everything ready for your adventure…</p><div id="loadingTrack"><span></span></div><div id="loadingHint">PLEASE WAIT A MOMENT</div></div>
 
 <script src="net.js"></script>
 <script src="ccworld.js"></script>
@@ -6648,11 +6719,14 @@ function applyCfg(){
 }
 function drawOpts(){
   $('opts').textContent = '';
-  const add = (label,go)=>{ const b = document.createElement('button'); b.textContent = label; b.onclick = go; $('opts').append(b); };
-  for(const [k,label,list] of [['gfx','Graphics',['Low','Medium','High']],['joy','Joystick side',['Left','Right']],['size','Game button size',['Small','Normal','Big']],['see','See-through controls',['Off','On']],['sound','Sound',['On','Off']]])
-    add(label+': '+cfg[k],()=>{ cfg[k] = list[(list.indexOf(cfg[k])+1)%list.length]; applyCfg(); });
-  add('Bot level: '+$('levelBtn').textContent,()=>{ $('levelBtn').onclick(); drawOpts(); });
-  add('Head tracking: '+($('headBtn').textContent.includes('on')?'On':'Off'),()=>{ $('headBtn').onclick(); drawOpts(); });
+  const add = (label,go,detail='Tap to change')=>{ const wrap=document.createElement('div'); wrap.style.cssText='display:flex;flex-direction:column;gap:3px;padding:7px;border:1px solid #ffffff18;border-radius:14px;background:#ffffff08'; const b=document.createElement('button'); b.textContent=label; b.onclick=go; const small=document.createElement('small'); small.textContent=detail; small.style.cssText='color:#9fb4ce;font-size:10px;text-align:left;padding-left:5px'; wrap.append(b,small); $('opts').append(wrap); };
+  for(const [k,label,list] of [['gfx','Graphics quality',['Low','Medium','High']],['joy','Joystick position',['Left','Right']],['size','Game button size',['Small','Normal','Big']],['see','Transparent game controls',['Off','On']],['sound','Menu and game sound',['On','Off']]])
+    add(label+': '+cfg[k],()=>{ cfg[k]=list[(list.indexOf(cfg[k])+1)%list.length]; applyCfg(); },'Current setting · tap to cycle');
+  add('Bot difficulty: '+$('levelBtn').textContent.replace('🤖 ',''),()=>{ $('levelBtn').onclick(); drawOpts(); },'Changes the challenge level');
+  add('Head tracking: '+(headOn?'On':'Off'),()=>{ $('headBtn').onclick(); drawOpts(); },'Use body/head tracking where supported');
+  add('Fullscreen: '+(document.fullscreenElement?'On':'Off'),async()=>{ try{ if(document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen?.(); }catch(e){} drawOpts(); },'Expand the game to fill your screen');
+  add('Reset menu preferences',()=>{ Object.assign(cfg,{gfx:'High',joy:'Left',size:'Normal',see:'Off',sound:'On'}); applyCfg(); },'Restore default menu and control settings');
+  $('profileName').textContent=(($('playerName').value||'Player').trim()||'Player').toUpperCase();
 }
 function show(id){
   $('title').classList.toggle('sub',!!id);
@@ -6664,21 +6738,40 @@ function startWith(go){
   $('title').style.display = 'none'; $('hud').style.display = 'block';
   enterHub(); go(); landscape().then(startCamera);
 }
-function card(name,color,go){ const b = document.createElement('button'); b.textContent = name; b.style.background = color; b.onclick = go; $('games').append(b); }
-card('🏨 Grand Hotel','#8e5a2b',()=>startWith(()=>playMode('hotel')));
-for(const [id,g] of Object.entries(GAMES)) card(g.icon+' '+g.name,g.color,()=>startWith(()=>enterRoom(id)));
-for(const [id,g] of Object.entries({...NEW_ROOMS,...MORE_ROOMS})) card(g.icon+' '+g.name,g.color,()=>startWith(()=>enterModeRoom(id)));
-card('👻 Granny House','#3b2a4a',()=>location.href='horror.html');
-card('🎭 Dub Stage','#a83279',()=>location.href='dub.html'+(roomCode?'?code='+roomCode:''));
-card('✌️ 2 Players Camera','#d35400',()=>location.href='two.html');
-$('soloBtn').onclick = ()=>show('pick');
-$('multiBtn').onclick = ()=>show('rooms');
-$('together').onclick = ()=>show('pick');
-$('setBtn').onclick = ()=>{ drawOpts(); show('settings'); };
-$('backBtn').onclick = ()=>show('');
-$('sndBtn').onclick = ()=>{ cfg.sound = muted?'On':'Off'; wake(); applyCfg(); };
-try{ $('playerName').value = localStorage.getItem('menuName') || 'Player'; }catch(e){}
-$('playerName').onchange = ()=>keep('menuName',$('playerName').value.trim());
+function loadingExperience(name,go){
+  $('loadingTitle').textContent=name.replace(/^.{1,3}\s/,'');
+  $('loadingDescription').textContent='Preparing your experience and getting the world ready…';
+  const bar=$('loadingTrack').firstElementChild; bar.style.transition='none'; bar.style.width='0%'; $('loadingScreen').classList.add('open');
+  requestAnimationFrame(()=>{ bar.style.transition='width 1.15s ease'; bar.style.width='82%'; });
+  setTimeout(()=>{ try{ go(); }catch(err){ console.error(err); $('loadingScreen').classList.remove('open'); say('Could not open this experience.'); } },520);
+  setTimeout(()=>{ $('loadingScreen').classList.remove('open'); bar.style.width='0%'; },1750);
+}
+function card(name,color,go,mode='vr'){ const b=document.createElement('button'); b.textContent=name; b.style.background=color; b.dataset.mode=mode; b.onclick=()=>loadingExperience(name,go); $('games').append(b); }
+card('🏨 Grand Hotel','#8e5a2b',()=>startWith(()=>playMode('hotel')),'mr');
+for(const [id,g] of Object.entries(GAMES)) card(g.icon+' '+g.name,g.color,()=>startWith(()=>enterRoom(id)),'vr');
+for(const [id,g] of Object.entries({...NEW_ROOMS,...MORE_ROOMS})) card(g.icon+' '+g.name,g.color,()=>startWith(()=>enterModeRoom(id)),'mr');
+card('👻 Granny House · AR','#3b2a4a',()=>location.href='horror.html','ar');
+card('🎭 Dub Stage','#a83279',()=>location.href='dub.html'+(roomCode?'?code='+roomCode:''),'mr');
+card('✌️ 2 Players Camera','#d35400',()=>location.href='two.html','mr');
+function openExperienceShelf(mode){
+  const labels={ar:['AR Experiences','Place holographic experiences into your real surroundings.'],vr:['VR Experiences','Step into immersive 3D worlds. Use the VR mode control inside supported experiences.'],mr:['MR Experiences','Blend your real surroundings with interactive virtual worlds.']};
+  $('pickHeading').textContent=labels[mode][0]; $('pickIntro').textContent=labels[mode][1];
+  document.querySelectorAll('#games button').forEach(b=>b.hidden=mode==='all'?false:b.dataset.mode!==mode);
+  show('pick');
+}
+$('arHomeBtn').onclick=()=>openExperienceShelf('ar');
+$('vrHomeBtn').onclick=()=>openExperienceShelf('vr');
+$('mrHomeBtn').onclick=()=>openExperienceShelf('mr');
+$('soloBtn').onclick=()=>openExperienceShelf('all');
+$('libraryBtn').onclick=()=>openExperienceShelf('all');
+$('multiBtn').onclick=()=>{ show('rooms'); tab('list'); };
+$('together').onclick=()=>openExperienceShelf('all');
+$('setBtn').onclick=()=>{ drawOpts(); show('settings'); };
+$('backBtn').onclick=()=>{ $('pickHeading').textContent='Explore Experiences'; $('pickIntro').textContent='Choose an experience to begin your adventure.'; document.querySelectorAll('#games button').forEach(b=>b.hidden=false); show(''); };
+$('sndBtn').onclick=()=>{ cfg.sound=muted?'On':'Off'; wake(); applyCfg(); };
+try{ $('playerName').value=localStorage.getItem('menuName')||'Player'; }catch(e){}
+$('playerName').onchange=()=>{ keep('menuName',$('playerName').value.trim()); $('profileName').textContent=(($('playerName').value||'Player').trim()||'Player').toUpperCase(); };
+$('playerName').oninput=()=>{ $('profileName').textContent=(($('playerName').value||'Player').trim()||'Player').toUpperCase(); };
 $('title').addEventListener('click',()=>{ if(!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(()=>{}); },true);
 applyCfg();
 
