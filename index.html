@@ -6941,6 +6941,8 @@ $('createRoom').onclick = async ()=>{
 };
 $('joinRoom').onclick = async ()=>{ if(isPublic) await loadServers(); Net.meta = {}; await enterCode(); if(roomRole==='guest') netStatus('Connected when the host starts a game. Room '+roomCode); };
 $('multiBtn').onclick = ()=>{ show('rooms'); tab('list'); };
+window.XR = {mocap, legCam};   // used by beat.js
 </script>
+<script src="beat.js"></script>
 </body>
 </html>
