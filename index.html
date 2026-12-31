@@ -1003,6 +1003,9 @@ function look(){
     const goal = k==='yaw'?head.goalYaw:head.goalPitch, w = 16, d = head[k]-goal, v = head[k+'V']||0, t = (v+w*d)*dt, e = Math.exp(-w*dt);
     head[k+'V'] = (v-w*t)*e; head[k] = goal+(d+t)*e;
   }
+  if(mocap.on){ const tx = clamp(pitch+head.pitch+(peek?-1.2:0),-1.5,1.45), ty = yaw+head.yaw, o = steadyHead, dx = tx-o.x, dy = Math.atan2(Math.sin(ty-o.y),Math.cos(ty-o.y));
+    if(Math.abs(dx)>.006) o.x += dx*Math.min(1,.06+Math.abs(dx)*2.5); if(Math.abs(dy)>.006) o.y += dy*Math.min(1,.06+Math.abs(dy)*2.5);
+    if(!motionOn || !tilt){ cam.rotation.set(o.x,o.y,0); return; } }
   if(!motionOn || !tilt){ cam.rotation.set(clamp(pitch+head.pitch+(peek?-1.2:0),-1.5,1.45),yaw+head.yaw,0); return; }
   const r = THREE.MathUtils.degToRad;
   euler.set(r(tilt.beta),r(tilt.alpha),-r(tilt.gamma),'YXZ');
@@ -1226,7 +1229,7 @@ const NEW_ROOMS = {
   quest:{name:'CREATURE QUEST',icon:'🔮',color:'#e67e22',games:[['quest','▶ START ADVENTURE','#27ae60']]},
   lights:{name:'LIGHT WARS',icon:'🔫',color:'#1b3a8a',games:[['lights','▶ ENTER ARENA','#27ae60']]},
   cars:{name:'CAR CITY',icon:'🏎️',color:'#c2185b',games:[['cars','▶ DRIVE','#27ae60']]},
-  sports:{name:'BODY SPORTS',icon:'🥊',color:'#8e24aa',games:[['dub','🎙 DUB STAGE','#9b1b25'],['boxing','🥊 BOXING','#c0392b'],['tennis','🎾 TENNIS','#2e7d32'],['keeper','🧤 GOALKEEPER','#1565c0'],['fruit','🍉 FRUIT CHOP','#ef6c00'],['dodge','🏃 DODGE RUN','#00838f'],['striker','⚽ PENALTY KICK','#5e35b1'],['posedodge','🤸 POSE DODGE','#ad1457']]}
+  sports:{name:'BODY SPORTS',icon:'🥊',color:'#8e24aa',games:[['dub','🎙 DUB STAGE','#9b1b25'],['boxing','🥊 BOXING','#c0392b'],['tennis','🎾 TENNIS','#2e7d32'],['keeper','🧤 GOALKEEPER','#1565c0'],['kpop','🎈 BALLOON POP','#d81b60'],['krally','🏐 RALLY BALL','#00838f'],['kdodge','🚧 DUCK & JUMP','#e65100'],['kcoins','🪙 COIN CATCH','#f9a825'],['ksprint','🏃 100M SPRINT','#2e7d32'],['fruit','🍉 FRUIT CHOP','#ef6c00'],['dodge','🏃 DODGE RUN','#00838f'],['striker','⚽ PENALTY KICK','#5e35b1'],['posedodge','🤸 POSE DODGE','#ad1457']]}
 };
 
 // ---------- sound (made in code, no sound files) ----------
@@ -2784,37 +2787,28 @@ const keeper = {sport:true,back:1.2,scene:null,
   },
   start(){ sportStart(); this.saves = 0; this.goals = 0; this.shot = null; this.wait = 3; this.over = 0; this.dive = null; this.hop = 9; this.armed = true; this.px = 0; say('GOALKEEPER! JUMP for high balls. Lean your body hard to DIVE left or right.'); },
   moves(dt,ready){
-    const lean = ready ? mocap.lean : 0;
-    const side = d => lean*d>0.6;        // only your body dives; hands just move the gloves
-    const dir = side(1) ? 1 : side(-1) ? -1 : 0;
-    if(!dir) this.armed = true;
-    if(ready && dir && this.armed && !this.dive){
-      const top = Math.max(...mocap.hands.map(h=>h.y));
-      this.dive = {dir,age:0,from:this.px,height:top>0.6?1.9:top<-0.7?0.5:1.15}; this.armed = false; sfx('jump');
-    }
-    if(ready && mocap.jump && this.hop>0.8 && !this.dive){ this.hop = 0; sfx('jump'); }
+    const lean = ready ? mocap.lean : 0, w = mocap.world;
+    let ang = 0;
+    if(ready && mocap.on && w?.[24]){ const dx = (w[11].x+w[12].x-w[23].x-w[24].x)/2, dy = (w[23].y+w[24].y-w[11].y-w[12].y)/2; ang = -Math.atan2(dx,dy); }
+    const want = Math.abs(ang)>0.35 ? clamp(ang*1.3,-1.45,1.45) : 0;    // only a real tilt of your body dives
+    this.tiltNow = ease(this.tiltNow||0,want,dt,10);
+    if(ready && mocap.jump && this.hop>0.8){ this.hop = 0; sfx('jump'); }
     this.hop += dt;
-    let lift = this.hop<0.8 ? Math.sin(this.hop/0.8*Math.PI)*0.75 : 0, tilt = 0;
-    if(this.dive){
-      const d = this.dive; d.age += dt;
-      const k = d.age<0.3 ? d.age/0.3 : d.age<1 ? 1 : Math.max(0,1-(d.age-1)/0.4);
-      this.px = clamp(d.from+d.dir*1.7*k,-2.4,2.4); tilt = d.dir*1.25*k; lift = k*Math.max(0,d.height-0.6)*0.6;
-      this.reach = k;
-      if(d.age>1.4) this.dive = null;
-    } else this.px = ease(this.px,clamp(lean*1.1,-1.2,1.2),dt,7);
-    mocap.tilt = tilt; mocap.lift = lift;
+    this.px = ease(this.px,clamp(lean*1.1,-2.4,2.4),dt,9);
+    mocap.tilt = this.tiltNow; mocap.lift = this.hop<0.8 ? Math.sin(this.hop/0.8*Math.PI)*0.75 : 0;
   },
   saved(to){
-    if(this.gloves.some(g=>g.visible && Math.hypot(g.position.x-to.x,g.position.y-to.y)<0.6)) return true;
+    const near = this.gloves.filter(g=>g.visible && Math.hypot(g.position.x-to.x,g.position.y-to.y)<0.6);
+    if(near.length) return near.length>1 || Math.hypot(near[0].position.x-to.x,near[0].position.y-to.y)<0.3 ? 'catch' : 'parry';
     const t = mocap.tilt||0, base = mocap.lift||0, len = 1.8-mocap.crouch*0.6;   // your body, leaning when you dive
-    for(let i=0;i<=6;i++){ const d = len*i/6; if(Math.hypot(to.x-this.px-Math.sin(t)*d,to.y-base-Math.cos(t)*d)<0.42) return true; }
+    for(let i=0;i<=6;i++){ const d = len*i/6; if(Math.hypot(to.x-this.px-Math.sin(t)*d,to.y-base-Math.cos(t)*d)<0.42) return 'body'; }
     return false;
   },
   update(dt){
     const ready = !!bodyReady();
     this.moves(dt,ready);
     standStill(this.px);
-    const d = this.dive;
+    const d = null;
     this.gloves.forEach((g,i)=>{
       const h = mocap.hands?.[i];
       g.visible = !!(ready && (d || h?.see));
@@ -2824,7 +2818,12 @@ const keeper = {sport:true,back:1.2,scene:null,
       g.position.lerp(want,Math.min(1,dt*18));
     });
     const s = this.shot;
-    this.ball.visible = true; this.mark.visible = !!s;
+    this.ball.visible = true; this.mark.visible = false;
+    const c = this.after;
+    if(c){ c.age += dt;
+      if(c.hold){ const v = this.gloves.filter(g=>g.visible); if(v.length){ this.ball.position.copy(v[0].position); if(v[1]) this.ball.position.lerp(v[1].position,.5); this.ball.position.z -= .12; } }
+      else { c.v.y -= 8*dt; this.ball.position.addScaledVector(c.v,dt); if(this.ball.position.y<.2){ this.ball.position.y = .2; c.v.y *= -.6; } }
+      if(c.age<1.8) return; this.after = null; }
     this.kicker.position.set(0.5,0,s?-11.4:-12.5);
     applyPose(this.kicker,[null,null,s&&s.age<0.3?[0,-0.3,1]:null,null],dt);
     if(this.over){ if((this.over-=dt)<=0){ this.saves = this.goals = 0; this.wait = 3; } return; }
@@ -2840,7 +2839,9 @@ const keeper = {sport:true,back:1.2,scene:null,
     s.age += dt; const k = Math.min(1,s.age/s.time);
     this.ball.position.lerpVectors(V(0,0.2,-11),s.to,k); this.ball.position.y += Math.sin(k*Math.PI)*0.7; this.ball.rotation.x -= 12*dt;
     if(k<1) return;
-    if(this.saved(s.to)){ this.saves++; sfx('win'); say('GREAT SAVE!'); } else { this.goals++; sfx('lose'); say('Goal!'); }
+    const how = this.saved(s.to);
+    if(how){ this.saves++; sfx('win'); say(how==='catch'?'CAUGHT IT!':'GREAT SAVE!');
+      const side = Math.sign(s.to.x-this.px)||pick([-1,1]); this.after = {age:0,hold:how==='catch',v:V(side*rand(3,5),2,-rand(1,3))}; } else { this.goals++; sfx('lose'); say('Goal!'); }
     this.shot = null; this.wait = 2;
     if(this.saves+this.goals>=10){ win(this.saves*5); this.over = 6; say('Full time: '+this.saves+' saves out of 10! +$'+this.saves*5); }
   },
@@ -4599,7 +4600,40 @@ const posedodge = {sport:true,legs:true,back:0.3,scene:null,third:true,
   },
   status(){ return this.pose() ? '🤸 '+this.score+'   ❤️ '+this.lives : 'Connect the leg phone or turn Body mode ON'; }
 };
-const MODES = {posedodge,hunter,free:playground,horror,quest,lights:lightsGame,boxing,tennis,keeper,fruit,dodge,striker,cars,...MORE_MODES};
+const steadyHead = {x:0,y:0};
+const kinect = kind => ({sport:true,back:0.3,scene:null,
+  build(){ const S = this.scene = newWorld(0x8fd3ff,25,70); part(S,0x6fc76a,30,0.2,70,0,-0.2,-25); part(S,0x55575c,5,0.05,60,0,-0.07,-22);
+    for(let z=-4;z>-45;z-=6) for(const x of [-4.5,4.5]){ part(S,0x6b4423,0.3,2,0.3,x,1,z,tube); part(S,0x2fa866,1,1.2,1,x,2.5,z,ball); }
+    this.gloves = [0,1].map(()=>part(S,0xff7043,.16,.16,.16,0,1,-.8,ball)); this.items = []; },
+  start(){ sportStart(); this.items.forEach(o=>this.scene.remove(o.m)); this.items = []; this.score = 0; this.time = kind==='sprint'?0:60; this.dist = 0; this.next = 2; this.px = 0; this.done = 0;
+    say({pop:'Haathon se balloons phodo!',rally:'Ball ko haath se wapas maaro!',dodge:'Red bar: DUCK. Yellow bar: JUMP!',coins:'Left-right chalo aur coins pakdo!',sprint:'Jagah pe bhaago, 100 m!'}[kind]); },
+  update(dt){ const ready = !!bodyReady(); this.px = ease(this.px,ready?clamp(mocap.lean*1.2,-2,2):0,dt,9); standStill(this.px);
+    this.gloves.forEach((g,i)=>{ const h = mocap.hands?.[i]; g.visible = !!(ready && h?.see); if(g.visible) g.position.set(this.px+(h.x-mocap.lean)*.7,Math.max(.2,1.45+h.y*.6),-.8); });
+    if(this.done){ if((this.done-=dt)<=0) this.start(); return; } if(!ready) return;
+    const end = text => { this.done = 6; win(Math.round(this.score)); say(text); };
+    if(kind==='sprint'){ this.time += dt; this.dist += (mocap.walk||0)*5*dt;
+      if((this.next-=(mocap.walk||0)*5*dt)<=0){ this.next = 1.5; this.items.push({m:part(this.scene,0xffffff,5,.02,.15,0,0,-20),vy:0}); }
+      this.items.forEach(o=>o.m.position.z += (mocap.walk||0)*5*dt);
+      if(this.dist>=100){ this.score = Math.max(5,60-this.time); end('FINISH! '+this.time.toFixed(1)+' s'); } return; }
+    if((this.time-=dt)<=0) return end('Time up! Score '+this.score);
+    if((this.next-=dt)<=0){ this.next = kind==='pop'?.8:kind==='coins'?.7:2; const x = rand(-1.3,1.3), S = this.scene, high = Math.random()<.5;
+      const m = kind==='pop' ? part(S,pick([0xe53935,0x8e24aa,0x1e88e5,0xfdd835]),.22,.28,.22,this.px+rand(-.8,.8),.5,-.85,ball)
+        : kind==='dodge' ? part(S,high?0xe53935:0xfdd835,5,.2,.2,0,high?1.55:.35,-18) : part(S,kind==='coins'?0xffc107:0xffffff,.22,.22,.22,x,kind==='coins'?1:1.4,-16,ball);
+      this.items.push({m,high,vy:0}); }
+    for(const o of this.items){ const p = o.m.position, was = p.z, touch = r => this.gloves.some(g=>g.visible && g.position.distanceTo(p)<r);
+      if(kind==='pop'){ p.y += .55*dt; if(touch(.4)){ this.score++; sfx('hit'); o.dead = true; } else if(p.y>2.8) o.dead = true; continue; }
+      p.z += (o.back?-14:kind==='rally'?7:8)*dt; p.y += o.vy*dt;
+      if(kind==='rally' && !o.back && p.z>-1.3 && p.z<-.4 && touch(.5)){ o.back = true; o.vy = 2; this.score++; sfx('hit'); }
+      if(was<-.6 && p.z>=-.6 && !o.back){
+        if(kind==='coins' && Math.abs(p.x-this.px)<.55){ this.score++; sfx('win'); o.dead = true; }
+        if(kind==='dodge'){ const ok = o.high ? mocap.crouch>.3 : mocap.jump; if(ok){ this.score++; sfx('win'); } else { sfx('lose'); say(o.high?'Jhukna tha!':'Jump karna tha!'); } } }
+      if(p.z>2 || p.z<-20) o.dead = true; }
+    this.items = this.items.filter(o=>{ if(o.dead) this.scene.remove(o.m); return !o.dead; });
+  },
+  status(){ return !bodyReady() ? waitText() : kind==='sprint' ? '🏃 '+Math.min(100,Math.round(this.dist))+' m   '+this.time.toFixed(1)+'s' : '⭐ '+this.score+'   ⏱ '+Math.ceil(this.time); },
+  handsAt(){ return this.gloves.map(g=>g.visible?g.position:null); }
+});
+const MODES = {kpop:kinect('pop'),krally:kinect('rally'),kdodge:kinect('dodge'),kcoins:kinect('coins'),ksprint:kinect('sprint'),posedodge,hunter,free:playground,horror,quest,lights:lightsGame,boxing,tennis,keeper,fruit,dodge,striker,cars,...MORE_MODES};
 const roomOf = id => MODES[id]?.room ? MODES[id].room : id==='quest'||id==='lights' ? id : MODES[id]?.drive ? 'cars' : MODES[id]?.sport ? 'sports' : 'tag';
 function endMode(){
   holding = false; startBox.style.display = 'none';
