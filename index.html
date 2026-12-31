@@ -210,6 +210,7 @@ body.faded #move,body.faded #abilities{opacity:.55}
 <section id="settings" class="panel"><h2>Settings</h2><p class="panelIntro">Make Ultimate XR feel right for you.</p><div id="opts"></div>
 <label for="serverUrl">Multiplayer server address</label><input id="serverUrl" placeholder="Server address (optional)">
 <label for="tvCode">Connect to TV</label><input id="tvCode" maxlength="4" inputmode="numeric" placeholder="4-digit TV code"><button id="tvBtn">▣ Connect TV</button><div id="tvStatus">Open tv.html on the TV first.</div>
+<button id="airBtn">🎾 Air Sensor</button><button id="airHandBtn">Use this phone as second hand</button>
 <button id="install" hidden>Install app</button></section>
 <button id="enter" hidden></button>
 </div>
@@ -6611,6 +6612,7 @@ const tvG = tvView.getContext('2d');
 let tvPeer = null, tvCall = null, tvStream = null, tvCode = '', tvDrawn = 0, tvTried = 0, tvLock = null;
 const tvStatus = t => { $('tvStatus').textContent = t; };
 const tvLinked = () => tvCall?.peerConnection?.connectionState==='connected';
+window.airTV = tvLinked;
 async function stayAwake(){ try{ tvLock = await navigator.wakeLock?.request('screen'); }catch(e){} }
 function tvLight(){                                  // a smaller stream reaches the TV sooner
   for(const sender of tvCall?.peerConnection?.getSenders()||[]){
@@ -6661,6 +6663,7 @@ function tvFrame(now){
   if(!tvCode || now-tvDrawn<33) return;
   tvDrawn = now;
   tvG.fillStyle = '#000'; const W = tvView.width, H = tvView.height; tvG.fillRect(0,0,W,H);
+  if(window.airDraw) return window.airDraw(tvG,W,H);
   if(!place) return tvText('Press ENTER GAME on your phone',H/2,24);
   const src = renderer.domElement, k = Math.min(W/src.width,H/src.height);
   const w = src.width*k, h = src.height*k, x = (W-w)/2, y = (H-h)/2;
@@ -6947,5 +6950,6 @@ $('multiBtn').onclick = ()=>{ show('rooms'); tab('list'); };
 window.XR = {mocap, legCam};   // used by beat.js
 </script>
 <script src="beat.js"></script>
+<script src="airsensor.js"></script>
 </body>
 </html>
