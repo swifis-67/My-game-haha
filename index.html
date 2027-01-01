@@ -3910,19 +3910,23 @@ const cars = {sport:true,drive:true,scene:null,solids:[],ladders:[],pick:0,paint
     // tyre model: the car only slides when the rear tyres lose grip, and it goes where you steer it
     const st = this.steer, flick = Math.min(0.35,Math.abs(st-(this.ps??st))/Math.max(dt,0.001)*0.09); this.ps = st;
     this.load = Math.max((this.load||0)-dt*0.6,flick);
-    const mu = 30*(0.35+0.65*(this.slip??1)), lock = 0.55/(1+Math.abs(v)/32), d = st*lock;
+    const mu = 30*(0.35+0.65*(this.slip??1)), lock = 0.55/(1+Math.abs(v)/32);
     const sliding = Math.abs(Math.atan2(vl,Math.max(6,Math.abs(v))))>0.22;
     let rear = 1.08-(v>12?this.load:0);                       // weight shift from a quick flick
     if(gas>0 && sliding) rear *= 0.8;                        // throttle keeps the wheels spinning
     else if(gas>0 && this.gear<3 && Math.abs(st)>0.8) rear *= 0.82;
     if(this.handbrake) rear *= 0.35;
-    let r = this.wz||0;                                       // turn rate, + is to the right
+    // rubber loses grip at once but takes a moment to bite again, so a drift does not snap straight
+    this.grip = rear<(this.grip??1.08) ? rear : Math.min(rear,(this.grip??1.08)+dt*1.2); rear = this.grip;
+    // like a real car, the front wheels swing toward where the car is sliding (self countersteer)
+    const caster = sliding && v>6 ? clamp(Math.atan2(vl+1.3*(this.wz||0),v)*0.6,-0.4,0.4) : 0, d = st*lock+caster;
+    let w = this.wz||0;                                       // turn rate, + is to the right
     for(let i=0;i<5;i++){ const h = dt/5;
-      if(v<6){ r = v*Math.tan(d)/2.6; vl *= Math.exp(-10*h); }
-      else { const f = -mu/2*0.9*clamp(8*(Math.atan2(vl+1.3*r,v)-d),-1,1), b = -mu/2*1.15*rear*clamp(8*Math.atan2(vl-1.3*r,v),-1,1);
-        vl += (f+b-v*r)*h; r += (1.3*(f-b)/1.9-r*1.4)*h; const top = mu/v*(rear<0.95?1.7:1.05); r = clamp(r,-top,top); vl = clamp(vl,-v*0.8,v*0.8); } }
+      if(v<6){ w = v*Math.tan(d)/2.6; vl *= Math.exp(-10*h); }
+      else { const f = -mu/2*0.9*clamp(8*(Math.atan2(vl+1.3*w,v)-d),-1,1), b = -mu/2*1.15*rear*clamp(8*Math.atan2(vl-1.3*w,v),-1,1);
+        vl += (f+b-v*w)*h; w += (1.3*(f-b)/1.9-w*1.4)*h; const top = mu/v*(rear<0.95?1.7:1.05); w = clamp(w,-top,top); vl = clamp(vl,-v*0.8,v*0.8); } }
     v -= Math.sign(v)*Math.min(Math.abs(v),Math.abs(vl)*0.22*dt);   // sliding scrubs off speed
-    this.wz = r; this.h -= r*dt; this.v = v; this.vl = vl;
+    this.wz = w; this.h -= w*dt; this.v = v; this.vl = vl;
     pos.x += (-Math.sin(this.h)*v+Math.cos(this.h)*vl)*dt; pos.z += (-Math.cos(this.h)*v-Math.sin(this.h)*vl)*dt;
     this.wall(); const lift = this.height(pos.x,pos.z); pos.y = 2+lift;
     const slide = Math.abs(this.v)>8 && (hand || Math.abs(vl)>9);
