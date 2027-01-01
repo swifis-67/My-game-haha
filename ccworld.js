@@ -501,9 +501,9 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
   const soft=el('left:0;top:0;width:100%;height:68%;pointer-events:none','div'), rush=el('left:0;top:0;width:100%;height:68%;pointer-events:none');
   renderer.domElement?.after(soft,rush);
   soft.style.maskImage=soft.style.webkitMaskImage='radial-gradient(ellipse at 50% 60%,transparent 35%,#000 85%)'; rush.width=480; rush.height=200;
-  function speed(dt){ const k=clamp((Math.abs(cars.v)-12)/38,0,1), show=k>0&&!cars.chase;
+  function speed(dt){ const k=clamp((Math.abs(cars.v)-8)/30,0,1), show=k>0&&!cars.chase;
     rush.style.display=show?'block':'none';
-    const fov=75+(cars.chase?k*22:k*6); if(Math.abs(camera.fov-fov)>0.1){ camera.fov+=(fov-camera.fov)*Math.min(1,dt*4); camera.updateProjectionMatrix(); }
+    const fov=75+(cars.chase?k*24:k*14); if(Math.abs(camera.fov-fov)>0.1){ camera.fov+=(fov-camera.fov)*Math.min(1,dt*4); camera.updateProjectionMatrix(); }
     
     const g=rush.getContext('2d'); g.clearRect(0,0,480,200); g.strokeStyle=`rgba(255,255,255,${k*0.45})`; g.lineWidth=1.5;
     for(let i=0;i<k*40;i++){ const a=Math.random()*6.283, r=150+Math.random()*120, l=r+20+k*60; g.beginPath(); g.moveTo(240+Math.cos(a)*r,115+Math.sin(a)*r*0.6); g.lineTo(240+Math.cos(a)*l,115+Math.sin(a)*l*0.6); g.stroke(); } }
@@ -558,7 +558,7 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
     const line_=this.line; this.line=[]; update.call(this,dt); this.line=line_;
     refresh(dt); drive(dt); wind.value+=dt;
     const fx=-Math.sin(this.h)*4, fz=-Math.cos(this.h)*4, slope=(H(pos.x+fx,pos.z+fz)-H(pos.x-fx,pos.z-fz))/8;
-    if(Math.abs(this.v)>0.4) this.v-=slope*16*dt; if(!clouds.parent) this.scene.add(clouds); clouds.position.copy(pos); clouds.material.uniforms.eye.value.copy(pos); clouds.material.uniforms.time.value+=dt; speed(dt); live(dt); mirrors(); this.me.rotation.order='YXZ'; this.me.rotation.x=clamp(Math.atan(slope),-0.35,0.35)-S_.p; suspend(dt,slope);
+    if(Math.abs(this.v)>0.4) this.v-=slope*16*dt; if(!clouds.parent) this.scene.add(clouds); clouds.position.copy(pos); clouds.material.uniforms.eye.value.copy(pos); clouds.material.uniforms.time.value+=dt; speed(dt); live(dt); mirrors(); this.me.rotation.order='YXZ'; this.me.rotation.x=-clamp(Math.atan(slope),-0.6,0.6)-S_.p; suspend(dt,slope);
     for(const o of this.rivals) o.m.position.y=H(o.m.position.x,o.m.position.z)+0.4; if(this.gate.visible) this.gate.position.y=H(this.gate.position.x,this.gate.position.z)+4;
     this.sun.position.set(pos.x+80,pos.y+38,pos.z+50); this.sun.target.position.copy(pos); this.sun.target.updateMatrixWorld();
     if(online()){ const r=remote(), key=(r.cp||0)+':'+(r.cc??1); if(key!==shown){ shown=key; this.friend.clear(); this.friend.add(model([3,0,4][r.cp||0],paints[r.cc??1])); } } };
@@ -667,7 +667,7 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
     for(const r of [ROAD.get(Math.floor(x/RC)+','+Math.floor(z/RC))]) if(!r) g=Math.min(g,0.6);
     if(v>24&&Math.abs(cars.steer||0)>0.75) g*=0.45;
     cars.slip=(cars.slip??1)+(g-(cars.slip??1))*Math.min(1,dt*6);
-    const side=Math.abs(cars.vl||0); if(side>3.5){ cars.h-=(cars.steer||0)*Math.min(1,side/20)*0.9*dt; if((skid-=dt)<=0&&ac){ skid=0.11; burst(off?600:1900,0.16,Math.min(0.28,side*0.018),'bandpass'); cars.puff(new THREE.Vector3(x+Math.sin(cars.h)*1.8,pos.y-1.7,z+Math.cos(cars.h)*1.8),off); } } }
+    const side=Math.abs(cars.vl||0); if(side>3.5){ if(!cars.drift) cars.h-=(cars.steer||0)*Math.min(1,side/20)*0.9*dt; if((skid-=dt)<=0&&ac){ skid=0.11; burst(off?600:1900,0.16,Math.min(0.28,side*0.018),'bandpass'); cars.puff(new THREE.Vector3(x+Math.sin(cars.h)*1.8,pos.y-1.7,z+Math.cos(cars.h)*1.8),off); } } }
   let mudG;
   function live(dt){ traction(dt); garageTick(dt); engine(); const f=Math.exp(-3*dt); pos.x+=(cars.kx||0)*dt; pos.z+=(cars.kz||0)*dt; cars.h+=(cars.spin||0)*dt; cars.kx=(cars.kx||0)*f; cars.kz=(cars.kz||0)*f; cars.spin=(cars.spin||0)*f; clock+=dt; lampM?.forEach((m,a)=>m.color.set(green(a)?0x35e06a:0xff3322));
     if(wheel){ wheel.rotation.z+=dt*0.12; for(const c of cabins) c.rotation.z=-wheel.rotation.z; } walk(dt); }
@@ -693,12 +693,19 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
     const accel=clamp((cars.v-(s.v??cars.v))/Math.max(h,0.001),-40,40); s.v=cars.v;
     
     s.vy+=(-90*s.y-7*s.vy-clamp(slope-s.slope,-0.2,0.2)*v*3)*h; s.y=clamp(s.y+s.vy*h,-0.25,0.25); s.slope=slope;
-    s.vp+=(-70*(s.p-accel*0.0016)-7*s.vp)*h; s.p+=s.vp*h;
-    s.vr+=(-60*(s.r+cars.steer*clamp(v/30,0,1)*0.06)-6*s.vr)*h; s.r+=s.vr*h;
+    s.vp+=(-70*(s.p-accel*0.003)-7*s.vp)*h; s.p+=s.vp*h;
+    s.vr+=(-60*(s.r+cars.steer*clamp(v/30,0,1)*0.1)-6*s.vr)*h; s.r+=s.vr*h;
     cars.jolt=Math.max(0,(cars.jolt||0)-dt*1.6);
     if(cars.wob>0){ cars.wob=Math.max(0,cars.wob-dt*1.3); const w=cars.wob, el=renderer.domElement; if(el) el.style.transform=w?'rotate('+(Math.sin(w*16)*w*2.5).toFixed(2)+'deg) scale('+(1+w*0.08).toFixed(3)+')':''; }
-    const c=cars.cab.g; pos.y+=s.y; c.position.y+=s.y; c.rotation.order='YXZ'; c.rotation.x=s.p*0.6; c.rotation.z=s.r*0.6;
-    cars.me.position.y+=s.y*0.6; cars.me.rotation.z=s.r; }
+    if(s.ay===undefined||Math.hypot(pos.x-s.px,pos.z-s.pz)>10){ s.ay=lift; s.avy=0; s.g=lift; } s.px=pos.x; s.pz=pos.z;
+    const rise=(lift-s.g)/Math.max(h,0.001); s.g=lift; s.avy-=16*h; s.ay+=s.avy*h;
+    if(s.ay<=lift){ const hit=rise-s.avy; s.ay=lift; s.avy=clamp(rise,-12,9);
+      if(s.air>0.25&&hit>4){ s.vy-=Math.min(4,hit*0.3); s.vp-=Math.min(2,hit*0.12); cars.jolt=1; if(hit>8){ cars.wob=1; cars.dmg=Math.min(100,(cars.dmg||0)+hit); } cars.v*=0.92; if(ac){ note('sine',90,30,0.45,Math.min(0.9,hit*0.08)); burst(320,0.3,Math.min(0.8,hit*0.07),'lowpass'); } } s.air=0; }
+    else s.air=(s.air||0)+h;
+    const up=s.ay-lift, tilt=clamp(Math.atan(slope),-0.5,0.5); cars.tilt=(cars.tilt||0)+((s.air>0.2?0:tilt)-(cars.tilt||0))*Math.min(1,h*6); pos.y+=up; cars.cab.g.position.y+=up; cars.me.position.y=lift-2+up;
+    const rx=Math.cos(cars.h)*1.2, rz=-Math.sin(cars.h)*1.2, bank=clamp(Math.atan((H(pos.x-rx,pos.z-rz)-H(pos.x+rx,pos.z+rz))/2.4),-0.4,0.4);
+    const c=cars.cab.g; pos.y+=s.y; c.position.y+=s.y; c.rotation.order='YXZ'; c.rotation.x=s.p*0.6+cars.tilt; c.rotation.z=s.r*0.6+bank*0.6;
+    cars.me.position.y+=s.y*0.6; cars.me.rotation.z=s.r+bank; }
 
   // ---------- real-size car models: length, roof height, body and cabin side profile ----------
   const STYLE=[['Sedan',4.6,1.45,0.9,[-0.3,-0.17,0.08,0.24]],['Hatch',4.0,1.5,0.92,[-0.47,-0.38,0.08,0.27]],['SUV',4.7,1.8,1.08,[-0.47,-0.43,0.08,0.23]],['Sport',4.4,1.25,0.8,[-0.27,-0.1,0.02,0.22]],['Pickup',5.3,1.85,1.08,[-0.1,-0.07,0.14,0.27]],['Van',5.0,2.0,1.1,[-0.48,-0.45,0.24,0.38]]];
