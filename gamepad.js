@@ -40,6 +40,38 @@ function next(now){
   note.textContent = missed.length ? 'Saved, but no signal from: '+missed.join(', ') : 'Controller saved!';
   setTimeout(()=>{ if(!cal) note.remove(); },4000);
 }
+// controls screen (Settings > Controls)
+let keys = {drift:0,nitro:3,up:5,down:4}, waiting = null, panel = null, tab = 0;
+try{ Object.assign(keys,JSON.parse(localStorage.getItem('uhPadKeys'))); }catch(e){}
+const NAMES = ['A','B','X','Y','LB','RB','LT','RT','Select','Start','L3','R3','D-pad up','D-pad down','D-pad left','D-pad right'];
+const name = i => NAMES[i]||'Button '+i;
+const saveKeys = () => { try{ localStorage.setItem('uhPadKeys',JSON.stringify(keys)); }catch(e){} };
+function controls(){
+  if(!panel){ panel = document.createElement('div');
+    panel.style.cssText = 'position:fixed;inset:0;overflow:auto;padding:16px;background:#081426f5;color:#fff;font:16px system-ui;z-index:2147483646'; }
+  document.body.append(panel); if(dot.isConnected) document.body.append(dot);
+  panel.textContent = '';
+  const add = (tag,text,fn,css='') => { const e = document.createElement(tag); e.textContent = text;
+    e.style.cssText = (tag==='button'?'margin:4px;padding:10px 14px;border-radius:10px;border:1px solid #fff5;background:#16304f;color:#fff;font:inherit;':'')+css;
+    if(fn) e.onclick = fn; panel.append(e); return e; };
+  add('button','✕ Close',()=>{ waiting = null; panel.remove(); });
+  add('h2','🎮 Controller layout');
+  ['Car City','Walking games','Menus & touch games'].forEach((t,i)=>add('button',t,()=>{ tab = i; waiting = null; controls(); },i===tab?'background:#2f7de1':''));
+  const row = text => add('div',text,null,'padding:10px 4px;border-bottom:1px solid #fff2');
+  if(tab===0){
+    row('Steer: Left stick'); row('Camera: Right stick'); row('Gas: RT (press gently to go slowly)'); row('Brake: LT');
+    add('p','Tap a button below, then press the controller button you want.');
+    for(const [k,label] of [['drift','Drift'],['nitro','Nitro'],['up','Gear up'],['down','Gear down']])
+      add('button',label+': '+(waiting===k?'press a button…':name(keys[k])),()=>{ setTimeout(()=>{ waiting = k; controls(); },300); },'display:block;width:100%;text-align:left');
+    add('button','Reset buttons',()=>{ keys = {drift:0,nitro:3,up:5,down:4}; saveKeys(); controls(); });
+  } else if(tab===1){
+    row('Walk: Left stick'); row('Look around: Right stick'); row('Tap a button or object: Select, move the dot, press A');
+  } else {
+    row('Show or hide the dot: Select'); row('Move the dot: either stick or D-pad'); row('Tap: A (hold A to hold or drag)');
+  }
+  row('RT, LT or right stick wrong? Hold Select for 2 seconds to set them up.');
+}
+window.uhControls = controls;
 const dead = v => Math.abs(v||0)<0.18 ? 0 : v;
 const send = (el,type) => el.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,composed:true,pointerId:99,pointerType:'touch',isPrimary:true,clientX:x,clientY:y}));
 function release(){
@@ -60,6 +92,14 @@ function frame(now){
   else if(now-selectAt>2000){                              // long Select: setup
     selectAt = 0; menu = false; release(); dot.style.display = 'none'; map = {}; cal = {n:0,wait:now+800};
     if(window.uhPad?.cars?.touch) Object.assign(window.uhPad.cars.touch,{axis:0,padGas:0,padBrake:0}); drove = {}; return;
+  }
+  if(waiting){                                             // choosing a new button
+    const i = p.buttons.findIndex((_,n)=>n!==8 && hit(n));
+    if(i>=0){
+      const other = Object.keys(keys).find(k=>keys[k]===i); if(other) keys[other] = keys[waiting];   // swap, never doubled
+      keys[waiting] = i; waiting = null; saveKeys(); controls();
+      was = p.buttons.map((_,n)=>on(n)); return;
+    }
   }
   const lx = dead(p.axes[0]), ly = dead(p.axes[1]), rx = dead(read(p,'rx',p.axes[2])), ry = dead(read(p,'ry',p.axes[3]));
   const game = window.uhPad, cars = game?.cars;
@@ -83,16 +123,16 @@ function frame(now){
   if(cars){
     const trig = v => v<0.05 ? 0 : v;                         // triggers: half press = half power
     const now = driving && !pointer
-      ? {axis:lx*Math.abs(lx), padGas:trig(Math.max(0,read(p,'gas',b(7)))), padBrake:trig(Math.max(0,read(p,'brake',b(6)))), hand:on(0)}
+      ? {axis:lx*Math.abs(lx), padGas:trig(Math.max(0,read(p,'gas',b(7)))), padBrake:trig(Math.max(0,read(p,'brake',b(6)))), hand:on(keys.drift)}
       : {axis:0, padGas:0, padBrake:0, hand:false};
     // only write changes, so the on-screen pedals still work
     if(cars.touch) for(const k of ['axis','padGas','padBrake']) if(now[k]!==drove[k]) cars.touch[k] = now[k];
     if(now.hand!==!!drove.hand) cars.handbrake = now.hand;
     drove = now;
     if(driving && !pointer){
-      if(hit(3)) cars.nitro();
-      if(hit(5)) cars.shift(1,true);
-      if(hit(4)) cars.shift(-1,true);
+      if(hit(keys.nitro)) cars.nitro();
+      if(hit(keys.up)) cars.shift(1,true);
+      if(hit(keys.down)) cars.shift(-1,true);
       cars.lookX = (cars.lookX||0) - rx*2*dt;
       cars.lookY = Math.max(-1,Math.min(1,(cars.lookY||0) - ry*1.5*dt));
     }

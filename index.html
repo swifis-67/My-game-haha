@@ -6791,6 +6791,7 @@ function drawOpts(){
   const add = (label,go,detail='Tap to change')=>{ const wrap=document.createElement('div'); wrap.style.cssText='display:flex;flex-direction:column;gap:3px;padding:7px;border:1px solid #ffffff18;border-radius:14px;background:#ffffff08'; const b=document.createElement('button'); b.textContent=label; b.onclick=go; const small=document.createElement('small'); small.textContent=detail; small.style.cssText='color:#9fb4ce;font-size:10px;text-align:left;padding-left:5px'; wrap.append(b,small); $('opts').append(wrap); };
   for(const [k,label,list] of [['gfx','Graphics quality',['Low','Medium','High']],['joy','Joystick position',['Left','Right']],['size','Game button size',['Small','Normal','Big']],['see','Transparent game controls',['Off','On']],['sound','Menu and game sound',['On','Off']]])
     add(label+': '+cfg[k],()=>{ cfg[k]=list[(list.indexOf(cfg[k])+1)%list.length]; applyCfg(); },'Current setting · tap to cycle');
+  add('🎮 Controls',()=>window.uhControls?.(),'Controller button layout');
   add('Bot difficulty: '+$('levelBtn').textContent.replace('🤖 ',''),()=>{ $('levelBtn').onclick(); drawOpts(); },'Changes the challenge level');
   add('Head tracking: '+(headOn?'On':'Off'),()=>{ $('headBtn').onclick(); drawOpts(); },'Use body/head tracking where supported');
   add('Body camera: '+(mocap.on?'On':'Off'),()=>{ if(mocap.on) stopBody(); else startBody(); drawOpts(); },'Use the phone camera for full-body games');
@@ -6804,6 +6805,7 @@ function drawOpts(){
 function drawGameSettings(){
   const box=$('gameSettingsOptions'); box.textContent='';
   const add=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;box.append(b);};
+  add('🎮 Controls',()=>window.uhControls?.());
   add('🌀 VR mode: '+(vr?'ON':'OFF'),async()=>{await setVR(!vr);drawGameSettings();});
   add('🦵 Leg phone: '+legText(),()=>{$('legsBtn').onclick();drawGameSettings();});
   add('🧍 Body tracking: '+(mocap.on?'ON':'OFF'),()=>{if(mocap.on)stopBody();else startBody();drawGameSettings();});
