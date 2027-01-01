@@ -3873,7 +3873,7 @@ const cars = {sport:true,drive:true,scene:null,solids:[],ladders:[],pick:0,paint
       const free = h?.see && (Math.abs(h.x)>1.25 || h.y>0.45);
       if(free) want = V(clamp(h.x*0.7,this.winOpen?-1.6:-1.15,1.15), clamp(h.y*0.3-0.15,-0.4,0.35), -0.4);
       else if(q.right && onStick) want = V(0.36,-0.415,-0.55+c.lever.rotation.x*0.15);
-      else { const a = (q.right?0.1:Math.PI-0.1)+turn; want = V(Math.cos(a)*0.19,Math.sin(a)*0.19*0.94-0.34,-0.62-Math.sin(a)*0.19*0.34); }
+      else { const a = (q.right?0.1:Math.PI-0.1)+turn; want = V(Math.cos(a)*0.19,Math.sin(a)*0.19*0.94-0.34,-0.57-Math.sin(a)*0.19*0.34); }
       if(this.jolt>0){ want.z-=this.jolt*0.3; want.y+=this.jolt*0.12; }
       q.h.position.lerp(want,q.h.position.lengthSq()?Math.min(1,dt*18):1);
       q.h.rotation.z = q.right&&onStick ? 0 : clamp(turn,-1.2,1.2)*0.6;

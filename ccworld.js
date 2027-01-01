@@ -473,7 +473,7 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
     c.glass=new THREE.Group(); g.add(c.glass); const pane=new THREE.Mesh(cube,new THREE.MeshBasicMaterial({color:0x99ccee,transparent:true,opacity:0.12,depthWrite:false})); pane.position.set(CX-0.76,-0.13,-0.05); pane.scale.set(0.01,0.4,0.95); c.glass.add(pane);
     // three live mirrors share one rear view: each shows its own slice, flipped like real glass
     rear??=new THREE.WebGLRenderTarget(640,128); const glassMat=flatM({map:rear.texture});
-    const mirror=(x,y,z,w,h,lo,hi)=>{ B(dark,x,y,z-0.018,w+0.025,h+0.025,0.03); const o=plane(glassMat,x,y,z,w,h,Math.atan2(-x,-z)*0.6), uv=o.geometry.attributes.uv; for(let i=0;i<uv.count;i++) uv.setX(i,hi-uv.getX(i)*(hi-lo)); };
+    const mirror=(x,y,z,w,h,lo,hi)=>{ const ry=Math.atan2(-x,-z)*0.6, o=plane(glassMat,x,y,z,w,h,ry); B(dark,x-Math.sin(ry)*0.02,y,z-Math.cos(ry)*0.02,w+0.025,h+0.025,0.03).rotation.y=ry; const uv=o.geometry.attributes.uv; for(let i=0;i<uv.count;i++) uv.setX(i,hi-uv.getX(i)*(hi-lo)); };
     mirror(CX,0.15,-0.5,0.24,0.075,0.3,0.7); B(dark,CX,0.22,-0.48,0.02,0.07,0.02);
     mirror(CX-0.87,-0.22,-0.82,0.19,0.115,0.62,1); mirror(CX+0.87,-0.22,-0.95,0.19,0.115,0,0.38);
     // stitched leather steering wheel, 38 cm across
@@ -649,6 +649,14 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
       pose(p,Math.sin(clock*5.5+q.x+q.z)); draw_(p);
       const rx=q.x-pos.x, rz=q.z-pos.z, f=-rx*Math.sin(cars.h)-rz*Math.cos(cars.h), side=rx*Math.cos(cars.h)-rz*Math.sin(cars.h);
       if(Math.abs(f)<2.5&&Math.abs(side)<1.15){ if(Math.abs(cars.v)>2) hit(p); else { const k=side<0?-1:1; q.x+=Math.cos(cars.h)*k*dt*2; q.z-=Math.sin(cars.h)*k*dt*2; } } } }
+  let eng;
+  function voice(type,cut){ const o=ac.createOscillator(), f=ac.createBiquadFilter(), g=ac.createGain(); o.type=type; f.type='lowpass'; f.frequency.value=cut; g.gain.value=0; o.connect(f).connect(g).connect(ac.destination); o.start(); return {o,f,g}; }
+  function hum(v,f,vol){ const t=ac.currentTime; v.o.frequency.setTargetAtTime(f,t,0.06); v.g.gain.setTargetAtTime(vol,t,0.08); }
+  function engine(){ if(!ac||ac.state!=='running') return; eng??={a:voice('sawtooth',600),b:voice('square',220),n:voice('sawtooth',350)};
+    const v=Math.abs(cars.v), rev=clamp(v/(12*(cars.gear||1))%1.01,0,1), f=42+rev*75+(cars.gear||1)*9+(cars.boost>0?35:0);
+    hum(eng.a,f,0.07+v*0.001); hum(eng.b,f/2,0.06); eng.a.f.frequency.value=400+v*25;
+    let near=60, nv=0; for(const c of pool){ if(!c.a) continue; const d=Math.hypot(c.m.position.x-pos.x,c.m.position.z-pos.z); if(d<near){ near=d; nv=c.v; } }
+    hum(eng.n,55+nv*4,0.09*(1-near/60)); }
   function live(dt){ garageTick(dt); engine(); const f=Math.exp(-3*dt); pos.x+=(cars.kx||0)*dt; pos.z+=(cars.kz||0)*dt; cars.h+=(cars.spin||0)*dt; cars.kx=(cars.kx||0)*f; cars.kz=(cars.kz||0)*f; cars.spin=(cars.spin||0)*f; clock+=dt; lampM?.forEach((m,a)=>m.color.set(green(a)?0x35e06a:0xff3322));
     if(wheel){ wheel.rotation.z+=dt*0.12; for(const c of cabins) c.rotation.z=-wheel.rotation.z; } walk(dt); }
   // ---------- crash feel, new sounds, suspension ----------
