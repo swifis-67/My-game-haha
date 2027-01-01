@@ -3918,7 +3918,7 @@ const cars = {sport:true,drive:true,scene:null,solids:[],ladders:[],pick:0,paint
     const slide = Math.abs(this.v)>8 && (hand || Math.abs(vl)>9);
     if(slide){ this.drifting = true; this.points += Math.atan2(Math.abs(vl),Math.abs(this.v))*Math.abs(this.v)*dt*4; } else if(this.drifting) this.endDrift();
     this.camH += wrapAngle(this.h-this.camH)*Math.min(1,dt*5);
-    yaw = this.chase ? this.camH : this.h; pitch = this.chase ? -0.14 : -0.1; vel.set(0,0,0);
+    yaw = (this.chase ? this.camH : this.h)+(this.lookX||0); pitch = (this.chase ? -0.14 : -0.1)+(this.lookY||0); vel.set(0,0,0);
     this.me.position.set(pos.x,lift,pos.z); this.me.rotation.y = this.h+Math.PI; this.me.visible = this.chase;
     this.effects(dt,slide,onRoad); this.inside(dt);
     const roll = (m,speed)=>{ for(const s of m.userData.spins) s.rotation.x += speed*dt/0.5; };
