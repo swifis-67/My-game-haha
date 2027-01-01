@@ -399,8 +399,9 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
       const lane=Math.min(5,(c.b.hw||8)*0.45), x=c.a.x+dx*len*c.t-dz*lane, z=c.a.z+dz*len*c.t+dx*lane;
       const ahead=(ox,oz)=>{ const f=(ox-x)*dx+(oz-z)*dz, s=Math.abs((ox-x)*dz-(oz-z)*dx); if(f>0.5&&f<24&&s<3.2) want=Math.min(want,Math.max(0,(f-7)*0.9)); };
       for(const [ox,oz] of others) ahead(ox,oz); const axis=Math.abs(dx*GC-dz*GS)>0.7?0:1;
-      if(!green(axis)) for(const [ox,oz] of crossings){ const f=(ox-x)*dx+(oz-z)*dz; if(f>10&&f<24&&Math.abs((ox-x)*dz-(oz-z)*dx)<7){ want=Math.min(want,(f-12)*1.2); want=Math.max(0,want); } } for(const o of pool) if(o!==c&&o.a) ahead(o.m.position.x,o.m.position.z);
-      c.v+=clamp(want-c.v,-22*dt,8*dt); c.t+=c.v*dt/len;
+      if(!green(axis)) for(const [ox,oz] of crossings){ const f=(ox-x)*dx+(oz-z)*dz; if(f>10&&f<24&&Math.abs((ox-x)*dz-(oz-z)*dx)<7){ want=Math.min(want,(f-12)*1.2); want=Math.max(0,want); } } if(!(c.ghost>0)) for(const o of pool) if(o!==c&&o.a&&Math.cos(o.m.rotation.y-c.m.rotation.y)>-0.5) ahead(o.m.position.x,o.m.position.z);
+      c.v+=clamp(want-c.v,-22*dt,8*dt); c.ghost-=dt; c.stuck=c.v<1?(c.stuck||0)+dt:0;
+      if(c.stuck>10){ c.stuck=0; if(Math.hypot(x-pos.x,z-pos.z)>60){ c.a=null; continue; } c.ghost=4; } c.t+=c.v*dt/len;
       if(c.t>=1){ c.t=0; c.a=c.b; c.b=c.next.n; c.next=undefined; }
       const q=c.m.position, k=Math.min(1,dt*10);
       if(c.stun>0){ c.stun-=dt; c.v=0; q.x+=c.kx*dt; q.z+=c.kz*dt; q.y=H(q.x,q.z)+0.4; const f=Math.exp(-2.5*dt); c.kx*=f; c.kz*=f; c.spin*=f; c.m.rotation.y+=c.spin*dt;
@@ -445,34 +446,19 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
       cap(skin,0.012,0.035,-n*0.022,0.042,0.024,q.h,0.7*n); cap(skin,0.011,0.022,-n*0.008,0.06,0.006,q.h,0,1.2); }
     // flat cockpit traced from the reference photo (2408x1080, centre 1204,540)
     c.needle.parent.visible=false;
-    let n=0; const flatM=o=>new THREE.MeshBasicMaterial({fog:false,side:2,...o});
-    const S=(col,p)=>{ const d=0.9-(n++)*0.0015, k=0.00142*d, sh=new THREE.Shape(p.map(([x,y])=>new THREE.Vector2((Math.max(150,Math.min(2290,x))-1204)*k,(540-y)*k)));
-      return mesh(new THREE.ShapeGeometry(sh),typeof col==='object'?col:flatM({color:col}),0,0,-d,1,1,1,g); };
-    const Q=(col,x,y,w,h)=>S(col,[[x,y],[x+w,y],[x+w,y+h],[x,y+h]]);
-    const T=(map,x,y,w,h)=>{ const d=0.9-(n++)*0.0015, k=0.00142*d; mesh(new THREE.PlaneGeometry(w*k,h*k),flatM({map}),(x+w/2-1204)*k,(540-y-h/2)*k,-d,1,1,1,g); };
+    const flatM=o=>new THREE.MeshBasicMaterial({fog:false,side:2,...o});
     const m=cv(256,160), mc=m.c, sky=mc.createLinearGradient(0,0,0,90); sky.addColorStop(0,'#3f7fd0'); sky.addColorStop(1,'#cfe4f5'); mc.fillStyle=sky; mc.fillRect(0,0,256,160);
     mc.fillStyle='#3f6b2c'; for(let i=0;i<60;i++){ const x=i*4.4, h=20+(i*37%23); mc.beginPath(); mc.moveTo(x-9,100); mc.lineTo(x,100-h); mc.lineTo(x+9,100); mc.fill(); }
     mc.fillRect(0,96,256,64); mc.fillStyle='#8b8b88'; mc.beginPath(); mc.moveTo(110,96); mc.lineTo(140,96); mc.lineTo(240,160); mc.lineTo(20,160); mc.fill();
-    S(c.paint.color.getHex(),[[850,700],[1000,678],[1420,678],[1700,705]]);
-    S('#1a1c21',[[-600,-500],[3000,-500],[3000,230],[2000,262],[1620,245],[700,232],[360,300],[-600,400]]); // roof
-    S('#111216',[[620,40],[1900,40],[1780,200],[880,215],[700,150]]);
-    S('#202228',[[244,215],[710,232],[800,540],[870,715],[770,745],[600,480],[244,265]]); // left pillar
-    S('#2b2e35',[[244,250],[640,520],[780,740],[720,745],[590,540],[244,290]]);
-    S('#1a1c21',[[2120,230],[3000,-100],[3000,740],[2400,740],[2164,600],[2164,270]]);
-    S('#15161a',[[1630,245],[1900,245],[1800,420],[1590,390]]);
-    S('#3a3c41',[[-600,930],[600,790],[900,700],[1700,700],[3000,745],[3000,1600],[-600,1600]]); // dash top
-    S('#101115',[[-600,1180],[560,900],[900,850],[3000,880],[3000,1600],[-600,1600]]);
-    S('#ff1a0a',[[244,1062],[650,882],[910,835],[910,868],[660,918],[244,1125]]); S('#ff1a0a',[[1395,818],[3000,850],[3000,885],[1395,850]]); // red light strip
-    S('#14151a',[[244,830],[570,805],[640,860],[244,1040]]);
-    S('#0b0c0f',[[244,635],[450,612],[590,680],[575,815],[244,838]]); T(m.t,244,635,218,180); // wing mirror
-    Q('#0b0c0f',1770,348,420,170); T(m.t,1788,356,390,148); // rear mirror
-    S('#17181c',[[612,725],[700,705],[765,765],[740,840],[612,848]]);
-    const ring=mesh(new THREE.RingGeometry(0.038,0.047,32,1,1.3,3.6),flatM({color:0xff2a14}),(690-1204)*0.00117,(540-778)*0.00117,-0.82,1,1,1,g);
-    Q('#08090b',985,692,360,42); Q('#0b0c10',920,735,480,200); T(a.t,985,775,350,120); // instrument cluster
-    Q('#2a2c31',1440,742,400,58); for(let i=0;i<4;i++){ Q('#060709',1466+i*90,752,80,38); Q('#c9ced3',1484+i*90,769,44,4); }
-    for(const [x,y] of [[600,1010],[1480,968]]){ S('#787d85',Array.from({length:20},(_,i)=>[x+44*Math.cos(i*.314),y+44*Math.sin(i*.314)])); S('#0a0b0d',Array.from({length:20},(_,i)=>[x+32*Math.cos(i*.314),y+32*Math.sin(i*.314)])); }
-    for(let i=0;i<6;i++){ Q('#2a2d33',1900,890+i*30,500,5); Q('#2a2d33',1400,890+i*30,120,5); }
-    S('#aeb4bc',[[1520,857],[1868,860],[1965,1200],[1555,1200]]); T(b.t,1540,872,330,300); // map tablet
+    { const cube=new THREE.BoxGeometry(1,1,1), dk=std({color:0x22242a,roughness:0.8}), pt=std({color:c.paint.color.getHex()}), strip=flatM({color:0xff2a14});
+      const P3=(mt,x,y,z,w,h,d,rx=0)=>{ const o=mesh(cube,mt,x,y,z,w,h,d,g); o.rotation.x=rx; return o; }, scr=(map,x,y,z,w,h)=>mesh(new THREE.PlaneGeometry(w,h),flatM({map}),x,y,z,1,1,1,g);
+      P3(dk,0,-0.65,-0.86,2.6,0.26,0.24); P3(strip,0,-0.56,-0.735,2.5,0.015,0.006); P3(pt,0,-0.64,-1.45,2.3,0.1,0.95);
+      for(const x of [-1.24,1.24]){ P3(dk,x,0.04,-0.76,0.09,1.17,0.09,0.36); P3(dk,x*1.14,-0.3,-0.78,0.2,0.14,0.1); scr(m.t,x*1.14,-0.3,-0.725,0.17,0.11); }
+      P3(dk,0,0.59,-0.58,2.6,0.08,0.18);
+      P3(dk,0,-0.46,-0.755,0.34,0.13,0.02); scr(a.t,0,-0.46,-0.742,0.31,0.105);
+      P3(dk,0.45,-0.47,-0.745,0.25,0.22,0.02); scr(b.t,0.45,-0.47,-0.732,0.22,0.19);
+      P3(dk,0.34,0.42,-0.66,0.03,0.24,0.02); P3(dk,0.34,0.31,-0.67,0.31,0.12,0.02); scr(m.t,0.34,0.31,-0.657,0.28,0.095);
+      for(let i=0;i<4;i++) P3(cube&&std({color:0x08090b}),-0.75+i*0.13,-0.62,-0.737,0.1,0.05,0.005); }
     // real 3D cabin, so looking sideways, back or down never shows open air
     const box=new THREE.BoxGeometry(1,1,1), paint=std({color:c.paint.color.getHex(),roughness:0.35,metalness:0.5}), dark=std({color:0x1b1d22,roughness:0.8}), leather=std({color:0x7a3b22,roughness:0.6}), red=flatM({color:0xff2a14});
     const B=(m,x,y,z,w,h,d,p=g)=>mesh(box,m,x,y,z,w,h,d,p);
@@ -553,7 +539,7 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
     for(let a=i-1;a<=i+1;a++) for(let b=j-1;b<=j+1;b++) for(const o of HASH.get(a+','+b)||[]){ const dx=pos.x-o.x, dz=pos.z-o.z, c=Math.cos(o.a), s=Math.sin(o.a); let u=dx*c-dz*s, v=dx*s+dz*c;
       const ex=o.w/2+(o.pad??2), ez=o.d/2+(o.pad??2); if(Math.abs(u)>=ex||Math.abs(v)>=ez) continue;
       const onU=ex-Math.abs(u)<ez-Math.abs(v), su=Math.sign(u), sv=Math.sign(v); if(onU) u=Math.sign(u)*ex; else v=Math.sign(v)*ez; pos.x=o.x+u*c+v*s; pos.z=o.z-u*s+v*c; const nx=onU?c*su:s*sv, nz=onU?-s*su:c*sv, into=Math.abs(Math.sin(this.h)*nx+Math.cos(this.h)*nz), side=into<0.45;
-      crash(Math.abs(this.v)*(side?0.5:into),side,nx,nz); this.v*=side?0.985:0.7; this.vl*=0.5; }
+      if((-Math.sin(this.h)*nx-Math.cos(this.h)*nz)*this.v>=0) continue; crash(Math.abs(this.v)*(side?0.5:into),side,nx,nz); this.v*=side?0.985:0.7; this.vl*=0.5; if(Math.abs(this.v)<4) this.h-=(this.steer||0)*0.03; }
     pos.x=clamp(pos.x,20-HALF,HALF-20); pos.z=clamp(pos.z,-5600,5600);
     if(!land(pos.x,pos.z)&&roadD(pos.x,pos.z)>13&&this.dry){ pos.x=this.dry[0]; pos.z=this.dry[1]; this.v*=-0.3; } else this.dry=[pos.x,pos.z]; };
   // only the road points near the car, so the game's own "am I on a road?" check stays fast
@@ -648,7 +634,7 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
     if(k>0.5) for(let n=0;n<9;n++) note('triangle',2500+Math.random()*3500,2000,0.08,k*0.08,0.08+n*0.035+Math.random()*0.03);
     S_.vp-=k*1.6; S_.vy-=k*1.2; S_.vr+=(Math.random()-0.5)*k*2; if(k>0.35&&Math.random()<0.7) cars.jolt=1; if(k>0.6) cars.wob=1; }
   function bump(c,q){ const px=pos.x-q.x, pz=pos.z-q.z, d=Math.hypot(px,pz); if(d>=3.4||!d) return; const nx=px/d, nz=pz/d, fx=-Math.sin(cars.h), fz=-Math.cos(cars.h), into=Math.max(0,-(fx*nx+fz*nz)*Math.sign(cars.v)), v=Math.abs(cars.v), side=into<0.5;
-    pos.x+=nx*(3.4-d); pos.z+=nz*(3.4-d); if(v<3) return; const push=v*(side?0.25:0.7);
+    pos.x+=nx*(3.4-d); pos.z+=nz*(3.4-d); if(v<3){ if(into>0.3){ c.kx=-nx*3; c.kz=-nz*3; c.spin=0; c.stun=0.4; } return; } const push=v*(side?0.25:0.7);
     c.kx=-nx*push; c.kz=-nz*push; c.spin=(fx*nz-fz*nx>0?1:-1)*push*0.18; c.rv=(c.rv||0)+push*0.08; c.stun=side?1:2.5; crash(v*(side?0.5:into),side,nx,nz); cars.v*=side?0.95:0.65; }
   function suspend(dt,slope){ const s=S_, h=Math.min(dt,0.033), v=Math.abs(cars.v), lift=pos.y;
     const accel=clamp((cars.v-(s.v??cars.v))/Math.max(h,0.001),-40,40); s.v=cars.v;
@@ -709,7 +695,7 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
   // ---------- look anywhere: drag the view, double tap to look ahead ----------
   let drag=null, tap=0; const view=renderer.domElement;
   view?.addEventListener('pointerdown',e=>{ if(mini.style.display!=='block') return; if(performance.now()-tap<300) cars.lookX=cars.lookY=0; tap=performance.now(); drag={id:e.pointerId,x:e.clientX,y:e.clientY}; view.setPointerCapture?.(e.pointerId); });
-  view?.addEventListener('pointermove',e=>{ if(drag?.id!==e.pointerId) return; cars.lookX=(cars.lookX||0)+(e.clientX-drag.x)*0.006; cars.lookY=clamp((cars.lookY||0)+(e.clientY-drag.y)*0.004,-1,1); drag.x=e.clientX; drag.y=e.clientY; });
+  view?.addEventListener('pointermove',e=>{ if(drag?.id!==e.pointerId) return; cars.lookX=(cars.lookX||0)-(e.clientX-drag.x)*0.006; cars.lookY=clamp((cars.lookY||0)-(e.clientY-drag.y)*0.004,-1,1); drag.x=e.clientX; drag.y=e.clientY; });
   for(const n of ['pointerup','pointercancel']) view?.addEventListener(n,()=>drag=null);
   if(view) view.style.touchAction='none';
   const off=cars.offset; cars.offset=function(){ if(!this.chase) return off.call(this); const a=this.camH+(this.lookX||0); return new THREE.Vector3(Math.sin(a)*6,clamp(1-(this.lookY||0)*5,-0.8,6),Math.cos(a)*6); };
