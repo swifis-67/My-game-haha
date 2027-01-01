@@ -665,9 +665,8 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
   function traction(dt){ const x=pos.x, z=pos.z, v=Math.abs(cars.v), off=edge(x,z)>0.5, zn=zone(x,z);
     let g=muddy(x,z)?0.18:zn==='snow'?0.28:zn==='desert'&&off?0.4:off?0.6:URBAN.includes(zn)?1:0.75;
     for(const r of [ROAD.get(Math.floor(x/RC)+','+Math.floor(z/RC))]) if(!r) g=Math.min(g,0.6);
-    if(v>24&&Math.abs(cars.steer||0)>0.75) g*=0.45;
     cars.slip=(cars.slip??1)+(g-(cars.slip??1))*Math.min(1,dt*6);
-    const side=Math.abs(cars.vl||0); if(side>3.5){ if(!cars.drift) cars.h-=(cars.steer||0)*Math.min(1,side/20)*0.9*dt; if((skid-=dt)<=0&&ac){ skid=0.11; burst(off?600:1900,0.16,Math.min(0.28,side*0.018),'bandpass'); cars.puff(new THREE.Vector3(x+Math.sin(cars.h)*1.8,pos.y-1.7,z+Math.cos(cars.h)*1.8),off); } } }
+    const side=Math.abs(cars.vl||0); if(side>3.5){ if((skid-=dt)<=0&&ac){ skid=0.11; burst(off?600:1900,0.16,Math.min(0.28,side*0.018),'bandpass'); cars.puff(new THREE.Vector3(x+Math.sin(cars.h)*1.8,pos.y-1.7,z+Math.cos(cars.h)*1.8),off); } } }
   let mudG;
   function live(dt){ traction(dt); garageTick(dt); engine(); const f=Math.exp(-3*dt); pos.x+=(cars.kx||0)*dt; pos.z+=(cars.kz||0)*dt; cars.h+=(cars.spin||0)*dt; cars.kx=(cars.kx||0)*f; cars.kz=(cars.kz||0)*f; cars.spin=(cars.spin||0)*f; clock+=dt; lampM?.forEach((m,a)=>m.color.set(green(a)?0x35e06a:0xff3322));
     if(wheel){ wheel.rotation.z+=dt*0.12; for(const c of cabins) c.rotation.z=-wheel.rotation.z; } walk(dt); }
