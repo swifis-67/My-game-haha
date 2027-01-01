@@ -549,7 +549,7 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
     const line_=this.line; this.line=[]; update.call(this,dt); this.line=line_;
     refresh(dt); drive(dt); wind.value+=dt;
     const fx=-Math.sin(this.h)*4, fz=-Math.cos(this.h)*4, slope=(H(pos.x+fx,pos.z+fz)-H(pos.x-fx,pos.z-fz))/8;
-    this.v-=slope*16*dt; if(!clouds.parent) this.scene.add(clouds); clouds.position.copy(pos); clouds.material.uniforms.eye.value.copy(pos); clouds.material.uniforms.time.value+=dt; speed(dt); live(dt); this.me.rotation.order='YXZ'; this.me.rotation.x=Math.atan(slope)-S_.p; suspend(dt,slope);
+    if(Math.abs(this.v)>0.4) this.v-=slope*16*dt; if(!clouds.parent) this.scene.add(clouds); clouds.position.copy(pos); clouds.material.uniforms.eye.value.copy(pos); clouds.material.uniforms.time.value+=dt; speed(dt); live(dt); this.me.rotation.order='YXZ'; this.me.rotation.x=Math.atan(slope)-S_.p; suspend(dt,slope);
     for(const o of this.rivals) o.m.position.y=H(o.m.position.x,o.m.position.z)+0.4; if(this.gate.visible) this.gate.position.y=H(this.gate.position.x,this.gate.position.z)+4;
     this.sun.position.set(pos.x+80,pos.y+38,pos.z+50); this.sun.target.position.copy(pos); this.sun.target.updateMatrixWorld();
     if(online()){ const r=remote(), key=(r.cp||0)+':'+(r.cc??1); if(key!==shown){ shown=key; this.friend.clear(); this.friend.add(model([3,0,4][r.cp||0],paints[r.cc??1])); } } };
