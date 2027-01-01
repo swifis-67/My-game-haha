@@ -140,4 +140,5 @@ function menu(){phase='menu';info('🎙 DUB STAGE');show('');setActors([]);toMic
  btns(['Solo practice',()=>init().then(solo).catch(()=>info('Allow the microphone to play'))],['Play with party friends',()=>{const c=new URLSearchParams(location.search).get('code')||String(100000+Math.random()*900000|0);
   $('ui').innerHTML=`<input id="name" placeholder="Your name"><input id="code" inputmode="numeric" value="${c.replace(/\D/g,'')}"><div>Friends type the same code</div>`;const b=document.createElement('button');b.textContent='Join stage';b.onclick=join;$('ui').append(b);}],['Back to game',()=>location.href='/']);}
 menu();R.setAnimationLoop(()=>R.render(S,cam));
-</script></body></html>
+</script><script src="gamepad.js"></script>
+</body></html>

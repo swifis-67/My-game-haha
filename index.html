@@ -6971,8 +6971,10 @@ $('createRoom').onclick = async ()=>{
 $('joinRoom').onclick = async ()=>{ if(isPublic) await loadServers(); Net.meta = {}; await enterCode(); if(roomRole==='guest') netStatus('Connected when the host starts a game. Room '+roomCode); };
 $('multiBtn').onclick = ()=>{ show('rooms'); tab('list'); };
 window.XR = {mocap, legCam};   // used by beat.js
+window.uhPad = { cars, walk:stickSet, look(dx,dy){ yaw -= dx; pitch = clamp(pitch-dy,-1.45,1.45); } };
 </script>
 <script src="beat.js"></script>
 <script src="airsensor.js"></script>
+<script src="gamepad.js"></script>
 </body>
 </html>
