@@ -23,32 +23,30 @@ function frame(now){
   const lx = dead(p.axes[0]), ly = dead(p.axes[1]), rx = dead(p.axes[2]), ry = dead(p.axes[3]);
   const game = window.uhPad, cars = game?.cars;
   const driving = !!(cars?.padEl && cars.padEl.isConnected && cars.padEl.style.display!=='none');
-  if(hit(8)) menu = !menu;                                   // View / Select: pointer mode on/off
-  const pointer = menu || !game;
+  if(hit(8)){ menu = !menu; release(); if(!menu) dot.style.display = 'none'; }   // Select: dot on/off
+  const pointer = menu;
 
   // pointer: D-pad always, sticks when in pointer mode
-  const mx = on(15)-on(14) + (pointer ? lx||rx : 0), my = on(13)-on(12) + (pointer ? ly||ry : 0);
-  if(mx||my||pointer){
+  const mx = pointer ? on(15)-on(14) + (lx||rx) : 0, my = pointer ? on(13)-on(12) + (ly||ry) : 0;
+  if(pointer){
     x = Math.max(0,Math.min(innerWidth-1,x+mx*700*dt)); y = Math.max(0,Math.min(innerHeight-1,y+my*700*dt));
     if(!dot.isConnected) document.body.append(dot);
     dot.style.display = 'block'; dot.style.left = x+'px'; dot.style.top = y+'px';
     if(held && (mx||my)) send(held,'pointermove');
   }
-  const showing = dot.style.display==='block';
 
   // A presses what is under the pointer (hold A to hold the button)
-  if(hit(0) && showing && (pointer || !driving)){ held = document.elementFromPoint(x,y); if(held) send(held,'pointerdown'); }
+  if(hit(0) && pointer){ held = document.elementFromPoint(x,y); if(held) send(held,'pointerdown'); }
   if(!on(0)) release();
 
   if(cars){
+    const trig = v => v<0.05 ? 0 : v;                         // triggers: half press = half power
     const now = driving && !pointer
-      ? {axis:lx, gas:on(7)||on(0), brake:on(6)||on(1), hand:on(2)}
-      : {axis:0, gas:false, brake:false, hand:false};
+      ? {axis:lx*Math.abs(lx), padGas:trig(b(7)), padBrake:trig(b(6)), hand:on(0)}
+      : {axis:0, padGas:0, padBrake:0, hand:false};
     // only write changes, so the on-screen pedals still work
-    if(now.axis!==drove.axis && cars.touch) cars.touch.axis = now.axis;
-    if(now.gas!==drove.gas && cars.touch) cars.touch.gas = now.gas;
-    if(now.brake!==drove.brake && cars.touch) cars.touch.brake = now.brake;
-    if(now.hand!==drove.hand) cars.handbrake = now.hand;
+    if(cars.touch) for(const k of ['axis','padGas','padBrake']) if(now[k]!==drove[k]) cars.touch[k] = now[k];
+    if(now.hand!==!!drove.hand) cars.handbrake = now.hand;
     drove = now;
     if(driving && !pointer){
       if(hit(3)) cars.nitro();
