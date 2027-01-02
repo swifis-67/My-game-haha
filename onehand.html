@@ -3,13 +3,13 @@
 button{min-height:46px;min-width:46px;border:2px solid #fff;border-radius:12px;background:#1d2344cc;color:#fff;font-weight:700}button.on{background:#27ae60}
 .box{position:fixed;display:flex;gap:6px;flex-wrap:wrap;bottom:max(8px,env(safe-area-inset-bottom))}#L{left:8px;width:42vw;align-items:end}#R{right:8px;width:46vw;justify-content:end}
 #steer{width:100%;height:46px}#hud{position:fixed;left:8px;top:8px;text-shadow:0 1px 3px #000;white-space:pre-line}#top{position:fixed;right:8px;top:8px;display:flex;gap:6px}
-#lobby{position:fixed;inset:0;background:#101830f2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:2}input#code{font-size:20px;text-align:center;width:150px}[hidden]{display:none!important}</style>
-<canvas id="dirt" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none"></canvas><div id="hud"></div><div id="top"><button id="wipe">Wipe window</button><button id="garage">Garage</button><button id="door">Open door</button><button id="save">Save journey</button><button id="exit">Exit</button></div>
+#lobby{position:fixed;inset:0;background:#101830f2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:2}input#code{font-size:20px;text-align:center;width:150px}[hidden]{display:none!important}#L,#R,#wipe,#garage,#door,#save{display:none!important}</style>
+<canvas id="dirt" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none"></canvas><div id="hud"></div><div id="top"><button id="wipe">Wipe window</button><button id="garage">Garage</button><button id="door">Open door</button><button id="save">Save journey</button><button id="exit" aria-label="Save and exit">✕</button></div>
 <div class="box" id="L"><input id="steer" type="range" min="-1" max="1" step="0.02" value="0" aria-label="Steering"><button data-hold="clutch">Clutch</button></div>
 <div class="box" id="R"><span id="gears"></span><button id="hand">Handbrake</button><button data-hold="brake">Brake</button><button data-hold="gas">Gas</button></div>
 <div id="lobby"><h2>One Hand Drive</h2><button id="cont">Continue saved journey (solo)</button><button id="solo">New solo drive</button>
 <input id="code" inputmode="numeric" maxlength="6" placeholder="Room code"><div><button id="host">Create room</button> <button id="join">Join room</button></div><label><input type="checkbox" id="fresh"> Room creator: start a new journey</label><div id="msg">Both players enter the same 6-digit code.</div></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="net.js">// parking area, garages, snowfall, window dirt and hand wiping
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="cc3d.js"></script><script src="net.js">// parking area, garages, snowfall, window dirt and hand wiping
 box(26,.02,30,0x4a4c52,cx(0),.005,-6);for(let i=-5;i<=5;i++)box(.12,.02,5,0xffffff,cx(0)+i*2.3,.03,6);
 const GARAGES=[];for(let d=2700;d<END;d+=3600){GARAGES.push(d);box(5,4,8,0x2563c9,cx(d)-11,2,-d);box(14,.04,3,0x2563c9,cx(d),.035,-d)}
 $('garage').onclick=()=>act('garage');
@@ -49,7 +49,8 @@ for(const s of [-1,1])box(.08,1.4,.08,0x22242a,s*1.05,0,-1,cam).rotation.z=s*.25
 const wheel=new THREE.Group();wheel.position.set(-.38,-.42,-.72);cam.add(wheel);mesh(new THREE.TorusGeometry(.22,.028,8,32),0x111114,0,0,0,wheel);box(.4,.04,.02,0x111114,0,0,0,wheel);
 const stick=new THREE.Group();stick.position.set(.35,-.55,-.7);cam.add(stick);box(.03,.22,.03,0x999999,0,.08,0,stick);mesh(new THREE.SphereGeometry(.045,10,8),0x111114,0,.2,0,stick);
 function resize(){renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();
-const vehicle=c=>{const g=new THREE.Group();box(1.8,.6,4,c,0,.75,0,g);box(1.6,.6,1.9,0x2b3a4a,0,1.3,.2,g);g.wheels=[[-1,-1.3],[1,-1.3],[-1,1.3],[1,1.3]].map(([x,z])=>{const w=mesh(new THREE.CylinderGeometry(.42,.42,.35,16),0x151515,x,.42,z,g);w.rotation.z=Math.PI/2;return w});scene.add(g);return g};
+const vehicle=c=>{const v=CC.car(0,c);v.wheels.forEach(w=>w.material=w.material.clone());scene.add(v);return v};
+const oldVehicle=c=>{const g=new THREE.Group();box(1.8,.6,4,c,0,.75,0,g);box(1.6,.6,1.9,0x2b3a4a,0,1.3,.2,g);g.wheels=[[-1,-1.3],[1,-1.3],[-1,1.3],[1,1.3]].map(([x,z])=>{const w=mesh(new THREE.CylinderGeometry(.42,.42,.35,16),0x151515,x,.42,z,g);w.rotation.z=Math.PI/2;return w});scene.add(g);return g};
 const mine=vehicle(0xe0a526), others=Array.from({length:10},(_,i)=>vehicle([0xc0392b,0x2980b9,0xecf0f1,0x8e44ad][i%4]));
 function moveTraffic(dt){others.forEach((_,i)=>{let c=traffic[i];const way=i%2?-1:1;if(!c||c.d<car.d-60||c.d>car.d+450)c=traffic[i]={d:car.d+60+i*38+Math.random()*20,o:way*3.3,s:way*(9+Math.random()*6)};
  c.d+=c.s*dt;if(Math.abs(c.d-car.d)<4&&Math.abs(car.x-cx(c.d)-c.o)<1.9){const ahead=c.d>car.d;if(Math.abs(car.v-c.s*Math.cos(car.h))>6)puncture(ahead?0:2,'Crash!');car.v*=-.2;c.d=car.d+(ahead?6:-6)}})}
@@ -60,7 +61,6 @@ function act(a){if(role==='guest'){if(conn?.open)conn.send({type:'ohd',act:a});r
  if(a==='door'){if(car.out)car.out=0;else if(inp.hand&&Math.abs(car.v)<.2)car.out=1;else tell('Stop and pull the handbrake first');car.taps=0}
  else if(car.out&&car.tyres[a]){if(++car.taps>=12){car.tyres[a]=0;car.taps=0;tell('Tyre repaired');save(true)}else tell('Repairing '+car.taps+' / 12')}}
 $('door').onclick=()=>act('door');
-const ray=new THREE.Raycaster();renderer.domElement.onpointerdown=e=>{if(!running||!car.out)return;ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);const h=ray.intersectObjects(mine.wheels)[0];if(h)act(mine.wheels.indexOf(h.object))};
 // controls
 const gearBtns=['R','N','1','2','3','4'].map((t,i)=>{const b=document.createElement('button');b.textContent=t;$('gears').append(b,' ');b.onclick=()=>{if(!inp.clutch&&role==='solo')return tell('Hold the clutch to change gear');inp.gear=i-1;push()};return b});
 for(const b of document.querySelectorAll('[data-hold]')){const k=b.dataset.hold,set=v=>{inp[k]=v;b.classList.toggle('on',!!v);push()};
@@ -101,11 +101,11 @@ function drive(dt){
 let last=performance.now();
 function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;noteT-=dt;
  if(running&&role!=='guest'){drive(dt);if(role==='host'&&conn?.open&&(sendT+=dt)>.05){sendT=0;conn.send({type:'ohd',car,traffic,steer:inp.steer,note:noteT>0?note:''})}}
- scenery();mine.position.set(car.x,0,-car.d);mine.rotation.y=-car.h;mine.visible=!!car.out;mine.wheels.forEach((w,i)=>{w.material.color.set(car.tyres[i]?0xd9261c:0x151515);w.scale.x=car.tyres[i]?.75:1});
+ scenery();mine.position.set(car.x,0,-car.d);mine.rotation.y=-car.h;mine.visible=!!car.out;mine.wheels.forEach((w,i)=>{w.material.color.set(car.tyres[i]?0xd9261c:0x151515);w.scale.y=car.tyres[i]?.75:1});
  others.forEach((g,i)=>{const c=traffic[i];g.visible=!!c;if(c){g.position.set(cx(c.d)+c.o,0,-c.d);g.rotation.y=c.s<0?Math.PI:0}});
  for(const o of cam.children)o.visible=!car.out;$('door').textContent=car.out?'Get back in':'Open door';
  if(car.out){const k=car.tyres.findIndex(x=>x),side=k>=0&&k%2===0?-1:1;cam.position.set(car.x+Math.cos(car.h)*5*side,2.2,-car.d+Math.sin(car.h)*5*side);cam.lookAt(car.x,.5,-car.d)}
- else{cam.position.set(car.x,1.6,-car.d);cam.rotation.set(-.06,-car.h,0,'YXZ')}wheel.rotation.z=-inp.steer*2;stick.rotation.z=-car.gear*.12;
+ else{cam.position.set(car.x,1.95,-car.d);cam.rotation.set(-.17,-car.h,0,'YXZ')}wheel.rotation.z=-inp.steer*2;stick.rotation.z=-car.gear*.12;
  gearBtns.forEach((b,i)=>b.classList.toggle('on',i-1===inp.gear));$('hand').classList.toggle('on',!!inp.hand);
  $('hud').textContent=Math.round(Math.abs(car.v)*3.6)+' km/h   Gear '+['R','N',1,2,3,4][car.gear+1]+'\nFuel '+Math.round(car.fuel)+'%   '+(car.d/1000).toFixed(2)+' / '+END/1000+' km   ₹'+Math.floor(car.money||0)+(car.tyres.some(x=>x)?'\nFlat tyre: stop, handbrake, open door, tap the red tyre':'')+(car.d>=END?'\nYou reached the end of the road!':'')+(noteT>0?'\n'+note:'');
  weather(dt);renderer.render(scene,cam);requestAnimationFrame(frame)}
@@ -120,4 +120,32 @@ $('wipe').onclick=()=>{wiping=!wiping;dc.style.pointerEvents=wiping?'auto':'none
 dc.onpointermove=e=>{if(!wiping||!e.buttons)return;dg.globalCompositeOperation='destination-out';dg.beginPath();dg.arc(e.clientX/innerWidth*480,e.clientY/innerHeight*270,28,0,7);dg.fill();dg.globalCompositeOperation='source-over'};
 function weather(dt){const snowing=Math.floor(car.d/3000)%2===1;snow.visible=snowing;snow.position.set(car.x,12-(performance.now()/300)%12,-car.d);
  if(running&&!car.out&&Math.abs(car.v)>3&&(dirtT+=dt)>(snowing?.5:2)){dirtT=0;dg.fillStyle=snowing?'rgba(255,255,255,.75)':'rgba(120,85,45,.6)';dg.beginPath();dg.arc(Math.random()*480,Math.random()*190,6+Math.random()*18,0,7);dg.fill()}}
+// floating hands: drag them onto the things in the car
+CC.skin(scene,{[0x5f8a48]:['grass'],[0x3b3d42]:['asphalt'],[0x4a4c52]:['asphalt']});
+stick.position.set(.2,-.55,-.72);
+for(const s of [-1,1]){box(.4,.65,.14,0x5a3b2a,s*.95,-.62,-.95,cam);box(.2,.17,.1,0x5a3b2a,s*.95,-.22,-.95,cam);box(.07,.5,.9,0x30333b,s*1.17,-.45,-1,cam)}
+const label=(t,x,y)=>{const c=document.createElement('canvas');c.width=128;c.height=40;const g=c.getContext('2d');g.fillStyle='#fff';g.font='bold 24px sans-serif';g.textAlign='center';g.fillText(t,64,28);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));s.scale.set(.18,.056,1);s.position.set(x,y,-.72);cam.add(s)};
+const spots=[];const spot=(id,x,y,w,h)=>{const m=box(w,h,.05,0,x,y,-.72,cam);m.material.visible=false;m.name=id;spots.push(m)};
+spot('wheel',-.38,-.42,.46,.4);spot('gear',.2,-.4,.18,.24);spot('clutch',-.76,-.42,.18,.2);spot('brake',.46,-.42,.16,.2);spot('gas',.66,-.42,.16,.2);spot('hand',.4,-.22,.16,.14);spot('door',-.86,-.14,.18,.16);
+for(const [x,y,w,h,c] of [[-.76,-.44,.12,.16,0x777777],[.46,-.44,.11,.14,0x999999],[.66,-.44,.08,.18,0xbbbbbb],[-.86,-.14,.14,.05,0xcccccc]])box(w,h,.03,c,x,y,-.74,cam);
+const lever=box(.05,.17,.05,0xd9261c,.4,-.25,-.74,cam);
+label('Clutch',-.76,-.31);label('Brake',.46,-.32);label('Gas',.66,-.32);label('Handbrake',.4,-.13);label('Door',-.86,-.07);
+const makeHand=()=>{const g=new THREE.Group();cam.add(g);box(.085,.09,.035,0xe0ac82,0,0,0,g);for(let i=0;i<4;i++){const f=mesh(new THREE.CylinderGeometry(.0095,.011,.075,8),0xe0ac82,-.032+i*.022,.075,0,g);mesh(new THREE.SphereGeometry(.0095,8,6),0xe0ac82,0,.038,0,f)}
+ mesh(new THREE.CylinderGeometry(.012,.014,.065,8),0xe0ac82,.062,.012,0,g).rotation.z=-.8;box(.07,.14,.04,0x2c3e50,0,-.11,0,g);g.position.set(0,-.3,-.68);return g};
+const hands=[makeHand(),makeHand()],touches={},ALLOW={host:['wheel','clutch','door'],guest:['gear','brake','gas','hand','door']};
+const ray=new THREE.Raycaster(),aim=e=>ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);
+const moveHand=(h,e)=>{const k=Math.tan(cam.fov*Math.PI/360)*.68;h.position.set((e.clientX/innerWidth*2-1)*k*cam.aspect,(1-e.clientY/innerHeight*2)*k,-.68)};
+function grab(t,e){aim(e);const s=ray.intersectObjects(spots)[0],id=s&&s.object.name;if(!id||t.id===id||(ALLOW[role]&&!ALLOW[role].includes(id)))return;t.id=id;t.x=e.clientX;t.y=e.clientY;
+ if(id==='gas'||id==='brake')inp[id]=1;if(id==='clutch')inp.clutch^=1;if(id==='hand')inp.hand^=1;if(id==='door')act('door');push()}
+function release(id){const t=touches[id];if(!t)return;if(t.id==='gas'||t.id==='brake')inp[t.id]=0;if(t.id==='wheel')inp.steer=0;delete touches[id];push()}
+const el=renderer.domElement;
+el.onpointerdown=e=>{if(!running)return;aim(e);if(car.out){const w=ray.intersectObjects(mine.wheels)[0];if(w)act(mine.wheels.indexOf(w.object));else if(ray.intersectObject(mine,true).length)act('door');return}
+ const used=Object.values(touches).map(t=>t.h);if(used.length>=(role==='solo'?2:1))return;const h=hands.find(x=>!used.includes(x));el.setPointerCapture(e.pointerId);const t=touches[e.pointerId]={h};moveHand(h,e);grab(t,e)};
+el.onpointermove=e=>{const t=touches[e.pointerId];if(!t)return;moveHand(t.h,e);
+ if(t.id==='wheel'){inp.steer=clamp((e.clientX-t.x)/(innerWidth*.16),-1,1);push()}
+ else if(t.id==='gear'){const dy=e.clientY-t.y;if(Math.abs(dy)>35){if(!inp.clutch&&role==='solo')tell('Press the clutch first');else inp.gear=clamp(inp.gear+(dy<0?1:-1),-1,4);t.y=e.clientY;push()}}
+ else if(e.clientY<innerHeight*.55){dg.globalCompositeOperation='destination-out';dg.beginPath();dg.arc(e.clientX/innerWidth*480,e.clientY/innerHeight*270,30,0,7);dg.fill();dg.globalCompositeOperation='source-over'}
+ else grab(t,e)};
+el.onpointerup=el.onpointercancel=e=>release(e.pointerId);
+let inGarage=false;setInterval(()=>{const here=running&&GARAGES.some(d=>Math.abs(d-car.d)<15)&&Math.abs(car.v)<.5;if(here&&!inGarage)act('garage');inGarage=here;lever.rotation.x=inp.hand?.7:0;hands[1].visible=role==='solo'},300);
 </script>

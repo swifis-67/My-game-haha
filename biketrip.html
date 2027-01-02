@@ -3,12 +3,12 @@
 button,select,input{min-height:44px;border:2px solid #fff;border-radius:12px;background:#1d2344dd;color:#fff;font-weight:700;font-size:15px;padding:4px 10px}button.on{background:#27ae60}
 #hud{position:fixed;left:8px;top:8px;white-space:pre-line;text-shadow:0 1px 3px #000}#top{position:fixed;right:8px;top:8px;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:55vw}
 #ride{position:fixed;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));display:flex;justify-content:space-between}#ride button{min-width:70px;min-height:64px}
-.screen{position:fixed;inset:0;background:#131c30f5;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:8px;z-index:2;touch-action:pan-y;padding:10px}[hidden]{display:none!important}</style>
-<div id="hud"></div><div id="top"></div><div id="ride"><span><button id="left">◀</button> <button id="right">▶</button></span><span><button id="brake">Brake</button> <button id="gas">Gas</button></span></div>
+.screen{position:fixed;inset:0;background:#131c30f5;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:8px;z-index:2;touch-action:pan-y;padding:10px}[hidden]{display:none!important}#bar{position:relative;width:min(38vw,240px);height:70px;border:3px solid #fff;border-radius:40px;background:#1d2344aa;display:flex;justify-content:space-between;align-items:center;padding:0 14px;box-sizing:border-box}#bar i{position:absolute;left:calc(50% - 28px);top:4px;width:56px;height:56px;border-radius:50%;background:#fff}</style>
+<div id="hud"></div><div id="top"></div><div id="ride"><div id="bar"><b>◀</b><i></i><b>▶</b></div><span><button id="mount">Get on bike</button> <button id="wheelie">Wheelie</button> <button id="brake">Brake</button> <button id="gas">Gas</button></span></div>
 <div class="screen" id="lobby"><h2>Bike Trip</h2><select id="dest"></select><input id="code" inputmode="numeric" maxlength="6" placeholder="Room code (friends)"><button id="new">Pack for a new trip</button><button id="cont">Continue saved journey</button><div id="msg">Leave the code empty to ride alone.</div></div>
 <div class="screen" id="house" hidden><h2>Your house: pack your bag</h2><div id="items"></div><div id="bag"></div><button id="go">Start riding</button></div>
 <div class="screen" id="map" hidden><canvas id="mc" width="320" height="220"></canvas><div id="inv"></div><button id="close">Close map</button></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="cc3d.js"></script>
 <script>
 const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const DEST={Mussoorie:{len:15000,bend:22,hill:14,ground:0x3f7d46,peak:0x35603b},Kashmir:{len:25000,bend:16,hill:10,ground:0x6a9a4b,peak:0x8fa3ad},Ladakh:{len:35000,bend:28,hill:18,ground:0xa98c66,peak:0xe8eef2}};
@@ -17,24 +17,30 @@ const ITEMS={jacket:['Warm jacket',2,1],rain:['Raincoat',1,1],tent:['Tent',3,1],
 let st, D, keys={}, ws, peers={}, myId=0, running=false, third=false, note='', noteT=0, steer=0, sendT=0, saveT=0;
 const tell=t=>{note=t;noteT=3};
 const fresh=dest=>({dest,d:0,x:0,h:0,v:0,fuel:100,food:80,water:80,health:100,money:1500,paid:0,off:0,bag:{}});
-const cx=d=>D.bend*Math.sin(d/90)+D.bend*.5*Math.sin(d/37), cy=d=>D.hill*(1-Math.cos(d/260));
+const CITY=2000, ramp=d=>clamp((d-CITY)/400,0,1), cx=d=>ramp(d)*(D.bend*Math.sin(d/90)+D.bend*.5*Math.sin(d/37)), cy=d=>d>CITY?D.hill*(1-Math.cos((d-CITY)/260)):0;
+const folk=[];let yaw=-1.57,pitch=0,wheel=0,spin=0;
 const renderer=new THREE.WebGLRenderer({antialias:true});document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(72,1,.1,600),sky=new THREE.Color(),sun=new THREE.HemisphereLight(0xffffff,0x554433,1),lamp=new THREE.PointLight(0xfff0c0,0,40);
 scene.background=sky;scene.fog=new THREE.Fog(0x99bbdd,50,330);scene.add(sun,lamp);
 const mesh=(g,c,x,y,z,p=scene)=>{const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c,side:2}));m.position.set(x,y,z);p.add(m);return m};
 const box=(w,h,d,c,x,y,z,p)=>mesh(new THREE.BoxGeometry(w,h,d),c,x,y,z,p);
-function bike(color){const g=new THREE.Group();for(const z of [-.75,.75]){const w=mesh(new THREE.TorusGeometry(.33,.09,8,18),0x111111,0,.4,z,g);w.rotation.y=Math.PI/2}
+function bike(color){const g=CC.bike(color);scene.add(g);return g}
+function oldBike(color){const g=new THREE.Group();for(const z of [-.75,.75]){const w=mesh(new THREE.TorusGeometry(.33,.09,8,18),0x111111,0,.4,z,g);w.rotation.y=Math.PI/2}
  box(.3,.35,1.2,color,0,.65,0,g);box(.7,.06,.06,0x222222,0,1.05,-.6,g);box(.4,.65,.3,0x2c3e50,0,1.25,.2,g);mesh(new THREE.SphereGeometry(.2,12,10),color,0,1.75,.1,g);scene.add(g);return g}
 const me=bike(0xd35400), bars=new THREE.Group();scene.add(cam);cam.add(bars);box(.75,.035,.035,0x222222,0,-.34,-.75,bars);box(.24,.1,.16,0xd35400,0,-.4,-.75,bars);for(const s of [-1,1])box(.13,.06,.06,0x111111,s*.36,-.34,-.75,bars);
-const car=c=>{const g=new THREE.Group();box(1.8,.8,3.8,c,0,.8,0,g);box(1.6,.7,2,0x2b3a4a,0,1.5,0,g);scene.add(g);return g};
-const traffic=Array.from({length:24},(_,i)=>car([0xc0392b,0x2980b9,0xf1c40f,0xecf0f1][i%4]));
+const car=(c,i)=>{const g=CC.car(i%6,c);scene.add(g);return g};
+const traffic=Array.from({length:24},(_,i)=>car([0xc0392b,0x2980b9,0xf1c40f,0xecf0f1][i%4],i));
 const rain=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(Array.from({length:1800},(_,i)=>Math.random()*(i%3===1?15:40)-(i%3===1?0:20)),3)),new THREE.PointsMaterial({color:0xbcd8ff,size:.08}));scene.add(rain);
 let world, peaks=[], rails=[];
 const every=(gap,fn)=>{for(let d=gap;d<D.len;d+=gap)fn(d)};
 function build(){if(world)scene.remove(world);world=new THREE.Group();scene.add(world);
- const strip=(a,ay,b,by,c)=>{const p=[],ix=[];let n=0;for(let d=-20;d<=D.len+20;d+=4,n++){p.push(cx(d)+a,cy(d)+ay,-d,cx(d)+b,cy(d)+by,-d);if(d+4<=D.len+20){const k=n*2;ix.push(k,k+1,k+2,k+1,k+3,k+2)}}
+ const strip=(a,ay,b,by,c)=>{const p=[],ix=[];let n=0;for(let d=-20;d<=D.len+20;d+=4,n++){p.push(cx(d)+a,cy(d)+ay*(Math.abs(ay)>1?ramp(d):1),-d,cx(d)+b,cy(d)+by*(Math.abs(by)>1?ramp(d):1),-d);if(d+4<=D.len+20){const k=n*2;ix.push(k,k+1,k+2,k+1,k+3,k+2)}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();mesh(g,c,0,0,0,world)};
  strip(-5,0,5,0,0x3a3c40);strip(-.1,.03,.1,.03,0xf2d04a);strip(-30,14,-5,0,D.ground);strip(5,0,22,-18,D.ground);
+ for(const s of [-1,1])box(6,.15,CITY,0xa8a49b,s*8.5,.05,-CITY/2,world);
+ for(let d=0,i=0;d<CITY;d+=18,i++)for(const s of [-1,1]){if(s<0&&d<40)continue;const h=7+(i*7+s*3+30)%15,c=[0xc9b08a,0x8fb0a0,0xb56a5a,0x7f8fb0][(i+s+5)%4];box(10,h,14,c,s*18,h/2,-d,world);box(.15,5,.15,0x333333,s*6,2.5,-d,world);box(.9,.15,.3,0xfff2c0,s*5.6,5,-d,world)}
+ CC.house(world,-13,0,-10,Math.PI/2,0xd9c3a0);
+ if(!folk.length)for(let i=0;i<14;i++){const n=CC.npc(i);scene.add(n.g);folk.push(n)}
  every(5000,d=>{box(3,3,3,0x2e7d32,cx(d)-8,cy(d)+1.5,-d,world);box(10,.3,.4,0xe53935,cx(d),cy(d)+2.4,-d,world)});
  every(6000,d=>{box(1.2,2.5,2,0xd9342b,cx(d-2500)+7,cy(d-2500)+1,-(d-2500),world);box(6,.4,6,0xffffff,cx(d-2500)+7,cy(d-2500)+4,-(d-2500),world)});
  peaks.forEach(m=>scene.remove(m));rails.forEach(m=>scene.remove(m));
@@ -47,10 +53,10 @@ function connect(code){ws?.close();peers={};if(!code)return;ws=new WebSocket((lo
   if(m.t==='roster'){if(m.list.findIndex(p=>p.id===myId)>=5){tell('Room has 5 riders already');ws.close()}for(const id in peers)if(!m.list.some(p=>p.id==id)){scene.remove(peers[id].g);delete peers[id]}}
   if(m.t==='bike'){const p=peers[m.from]||=({g:bike(0x8e44ad)});Object.assign(p,m)}}}
 const save=q=>{try{localStorage.setItem('bikeSave',JSON.stringify(st));if(!q)tell('Journey saved')}catch(e){tell('Could not save')}};
-function start(){D=DEST[st.dest];build();connect($('code').value.length===6?$('code').value:'');running=true;for(const s of ['lobby','house','map'])$(s).hidden=true;tell('Reach '+st.dest+'. Stop at tolls and petrol pumps.')}
+function start(){D=DEST[st.dest];build();CC.skin(world,{[0xa8a49b]:['walk'],[0xc9b08a]:['facade'],[0x8fb0a0]:['facade'],[0xb56a5a]:['facade'],[0x7f8fb0]:['facade'],[0x3a3c40]:['asphalt'],[D.ground]:['grass',1]});connect($('code').value.length===6?$('code').value:'');running=true;for(const s of ['lobby','house','map'])$(s).hidden=true;tell('Reach '+st.dest+'. Stop at tolls and petrol pumps.')}
 function pack(){const used=Object.entries(st.bag).reduce((a,[k,n])=>a+ITEMS[k][1]*n,0);$('bag').textContent='Bag weight '+used+' / 14';$('items').replaceChildren(...Object.entries(ITEMS).map(([k,[name,w,max]])=>{const b=document.createElement('button'),n=st.bag[k]||0;b.textContent=name+' '+n+'/'+max;b.className=n?'on':'';b.style.margin='3px';
  b.onclick=()=>{st.bag[k]=n<max&&used+w<=14?n+1:0;pack()};return b}))}
-$('new').onclick=()=>{st=fresh($('dest').value);$('lobby').hidden=true;$('house').hidden=false;pack()};$('go').onclick=start;
+$('new').onclick=()=>{st=fresh($('dest').value);st.foot={x:-14,d:10};st.x=-3;st.d=10;yaw=-1.57;$('lobby').hidden=true;$('house').hidden=false;pack()};$('go').onclick=start;
 $('cont').onclick=()=>{try{st=JSON.parse(localStorage.getItem('bikeSave'))}catch(e){}if(!st)return $('msg').textContent='No saved journey yet.';st.v=0;start()};
 const use=(k,f)=>()=>{if(!st.bag[k])return tell('No '+ITEMS[k][0]+' left');st.bag[k]--;f()};
 const stopped=()=>Math.abs(st.v)<.3;
@@ -60,22 +66,28 @@ for(const [label,fn] of [
  ['Pay toll',()=>{const n=st.paid+1;if(Math.abs(n*5000-st.d)>15||!stopped())return tell('Stop at a toll gate');if(st.money<100)return tell('Not enough money');st.money-=100;st.paid=n;tell('Toll paid ₹100')}],
  ['Shop',()=>{if(!stopped()||!pumpAt(st.d))return tell('Stop at a petrol pump');if(st.money<150)return tell('Not enough money');st.money-=150;st.bag.food=(st.bag.food||0)+1;st.bag.water=(st.bag.water||0)+1;tell('Bought food and water ₹150')}],
  ['Repair',use('kit',()=>{st.health=Math.min(100,st.health+40)})],['Save',()=>save()],['Exit',()=>{save(true);location.href='index.html'}]]){const b=document.createElement('button');b.textContent=label;b.onclick=fn;$('top').append(b)}
-for(const k of ['left','right','gas','brake']){const b=$(k);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[k]=1};b.onpointerup=b.onpointercancel=()=>keys[k]=0}
+const bar=$('bar'),knob=bar.querySelector('i');let held=null;
+const slide=e=>{const r=bar.getBoundingClientRect();keys.axis=clamp((e.clientX-r.left-r.width/2)/(r.width/2-28),-1,1);knob.style.transform=`translateX(${keys.axis*(r.width/2-32)}px)`};
+bar.onpointerdown=e=>{held=e.pointerId;bar.setPointerCapture(held);slide(e)};bar.onpointermove=e=>{if(e.pointerId===held)slide(e)};bar.onpointerup=bar.onpointercancel=()=>{held=null;keys.axis=0;knob.style.transform=''};
+$('mount').onclick=()=>{if(st.foot){if(Math.hypot(st.foot.x-st.x,st.foot.d-st.d)<3.5)st.foot=null;else tell('Walk to your bike first')}else if(Math.abs(st.v)<1){st.v=0;st.foot={x:st.x-1.2,d:st.d};yaw=0}else tell('Stop before getting off')};
+let look;const el=renderer.domElement;el.onpointerdown=e=>{look=e;el.setPointerCapture(e.pointerId)};el.onpointerup=()=>look=null;el.onpointermove=e=>{if(!look||!st?.foot)return;yaw-=(e.clientX-look.clientX)*.005;pitch=clamp(pitch-(e.clientY-look.clientY)*.004,-1,1);look=e};
+for(const k of ['gas','brake','wheelie']){const b=$(k);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[k]=1};b.onpointerup=b.onpointercancel=()=>keys[k]=0}
 $('close').onclick=()=>$('map').hidden=true;addEventListener('pagehide',()=>running&&save(true));
 const hour=()=>(Date.now()/60000+st.off)%24;
 function drawMap(){const g=$('mc').getContext('2d'),at=d=>[160+cx(d)*2,210-d/D.len*200];g.clearRect(0,0,320,220);g.strokeStyle='#ddd';g.lineWidth=3;g.beginPath();for(let d=0;d<=D.len;d+=100)g.lineTo(...at(d));g.stroke();
  const dot=(d,c,r=4)=>{g.fillStyle=c;g.beginPath();g.arc(...at(d),r,0,7);g.fill()};every(5000,d=>dot(d,'#e53935'));every(6000,d=>dot(d-2500,'#ffb300'));Object.values(peers).forEach(p=>dot(p.d,'#b36bff',6));dot(st.d,'#2ecc71',7);
  $('inv').textContent='Red: toll. Yellow: pump. Green: you. Bag: '+(Object.entries(st.bag).filter(([,n])=>n).map(([k,n])=>ITEMS[k][0]+' ×'+n).join(', ')||'empty')}
 function ride(dt){const before=st.d;let v=st.v;
- steer+=(((keys.right||0)-(keys.left||0))-steer)*Math.min(1,dt*10);
+ if(st.foot){const m=st.foot,f=(keys.gas||0)-(keys.brake||0),s=keys.axis||0,nx=clamp(m.x+(-Math.sin(yaw)*f+Math.cos(yaw)*s)*4*dt,cx(m.d)-16,cx(m.d)+11),nd=clamp(m.d+(Math.cos(yaw)*f+Math.sin(yaw)*s)*4*dt,0,D.len);if(CC.free(nx,-m.d))m.x=nx;if(CC.free(m.x,-nd))m.d=nd;st.v=wheel=0;if((saveT+=dt)>5){saveT=0;save(true)}return}
+ steer+=((keys.axis||0)-steer)*Math.min(1,dt*10);
  if(keys.gas&&st.fuel>0){v+=(v<18?6:3)*(st.health<40?.5:1)*dt;st.fuel-=dt*.3}
  v-=((keys.brake?14:0)+1+v*v*.0016+(cy(st.d+2)-cy(st.d))*1.5)*dt;v=clamp(v,0,33);
  // same speed-sensitive steering lock and drag as Car City, with a shorter wheelbase
- const lock=.55/(1+v/55);st.h+=clamp(v*Math.tan(steer*lock)/1.4,-22/Math.max(v,8),22/Math.max(v,8))*dt;
+ const lock=.55/(1+v/55)*(wheel>.2?.4:1);wheel+=((keys.wheelie&&v>3?.6:0)-wheel)*Math.min(1,dt*4);st.h+=clamp(v*Math.tan(steer*lock)/1.4,-22/Math.max(v,8),22/Math.max(v,8))*dt;
  st.x+=Math.sin(st.h)*v*dt;st.d=clamp(st.d+Math.cos(st.h)*v*dt,0,D.len);
  const gate=(st.paid+1)*5000;if(gate<D.len&&before<=gate&&st.d>gate){st.d=gate;v=0;tell('Toll gate: tap Pay toll')}
  if(Math.abs(st.x-cx(st.d))>5){st.health-=15;v=0;st.x=cx(st.d);st.h=Math.atan(cx(st.d+1)-cx(st.d));tell('You went off the edge!')}
- st.v=v;const h=hour(),wet=Math.floor(Date.now()/90000)%3===0;
+ if(before<CITY&&st.d>=CITY)tell('You are leaving the city. Highway ahead!');st.v=v;const h=hour(),wet=Math.floor(Date.now()/90000)%3===0;
  st.food=Math.max(0,st.food-dt*.15);st.water=Math.max(0,st.water-dt*.22);
  let hurt=(st.food?0:.5)+(st.water?0:.8);if(wet&&!st.bag.rain)hurt+=.25;if((h<6||h>19||st.dest==='Ladakh')&&!st.bag.jacket)hurt+=.25;st.health-=hurt*dt;
  if(pumpAt(st.d)&&stopped()&&st.fuel<100)st.fuel=Math.min(100,st.fuel+25*dt);
@@ -89,10 +101,12 @@ function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/10
  peaks.forEach((m,i)=>{const n=Math.floor(d/80)+(i>>1)-2,pd=n*80,s=i%2?1:-1;m.position.set(cx(pd)+s*(90+Math.abs(n*37%50)),cy(pd)+10,-pd)});
  rails.forEach((m,i)=>{const pd=(Math.floor(d/6)+i-5)*6;m.position.set(cx(pd)+5.2,cy(pd)+.4,-pd)});
  traffic.forEach((g,i)=>{const way=i%2?1:-1,span=D.len,td=((i*span/24+way*(8+i%5)*Date.now()/1000)%span+span)%span;g.position.set(cx(td)+way*2.5,cy(td),-td);g.rotation.y=way<0?Math.PI:0;
-  if(Math.abs(td-d)<2.8&&Math.abs(st.x-cx(td)-way*2.5)<1.3){st.health-=20;st.v=0;st.x=cx(d)-way*2.5;tell('Crash! Use a repair kit')}});
- me.position.set(st.x,y,-d);me.rotation.set(0,-st.h,-steer*Math.min(1,st.v/15)*.45,'YXZ');me.visible=third;bars.visible=!third;bars.rotation.y=-steer*.4;
+  if(!st.foot&&Math.abs(td-d)<2.8&&Math.abs(st.x-cx(td)-way*2.5)<1.3){st.health-=20;st.v=0;st.x=cx(d)-way*2.5;tell('Crash! Use a repair kit')}});
+ me.position.set(st.x,y,-d);me.rotation.set(0,-st.h,-steer*Math.min(1,st.v/15)*.45,'YXZ');me.visible=third||!!st.foot;me.tilt.rotation.x=wheel;me.rider.visible=!st.foot;spin+=st.v*dt/.36;me.wheels.forEach(w=>w.rotation.x=-spin);bars.visible=!third&&!st.foot;bars.rotation.y=-steer*.4;bars.position.y=wheel*.15;$('mount').textContent=st.foot?'Get on bike':'Get off';
+ folk.forEach((n,i)=>{const pd=(i*137+(i%2?1:-1)*Date.now()/900+1e9)%CITY;n.g.visible=Math.abs(pd-d)<200;if(n.g.visible)n.walk((i%4<2?-1:1)*(7.5+i%3),.1,-pd,i%2?Math.PI:0,t/1000)});
  for(const p of Object.values(peers)){p.g.visible=p.dest===st.dest;p.g.position.set(p.x,cy(p.d),-p.d);p.g.rotation.y=-p.h}
- if(third){cam.position.set(st.x-Math.sin(st.h)*5,y+2.8,-d+Math.cos(st.h)*5);cam.lookAt(st.x,y+1.2,-d)}else{cam.position.set(st.x,y+1.6,-d);cam.rotation.set((cy(d+5)-y)/5,-st.h,-steer*Math.min(1,st.v/15)*.2,'YXZ')}
+ if(st.foot){cam.position.set(st.foot.x,cy(st.foot.d)+1.7,-st.foot.d);cam.rotation.set(pitch,yaw,0,'YXZ')}
+ else if(third){cam.position.set(st.x-Math.sin(st.h)*5,y+2.8,-d+Math.cos(st.h)*5);cam.lookAt(st.x,y+1.2,-d)}else{cam.position.set(st.x,y+1.6,-d);cam.rotation.set((cy(d+5)-y)/5+wheel*.4,-st.h,-steer*Math.min(1,st.v/15)*.2,'YXZ')}
  rain.visible=wet;rain.position.set(st.x,y-(t/60)%5,-d);
  if(ws?.readyState===1&&(sendT+=dt)>.08){sendT=0;ws.send(JSON.stringify({k:'dub',t:'bike',dest:st.dest,x:st.x,d:st.d,h:st.h}))}
  const turn=Math.abs(cx(d+60)-2*cx(d+30)+cx(d))>8;

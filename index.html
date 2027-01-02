@@ -3990,6 +3990,8 @@ const cars = {sport:true,drive:true,scene:null,solids:[],ladders:[],pick:0,paint
   }
 };
 
+// ccworld.js is a plain script, so it needs these handed over from this module
+Object.defineProperty(window,'save',{get:()=>save,configurable:true}); Object.assign(window,{store,say,button});
 window.ccWorld?.(cars,{THREE,renderer,pos,camera:cam,ccHeight,ccCar,paints:CC_PAINTS,sfx,remote:()=>remoteState,online:()=>!!(roomConn?.open&&remoteState&&remoteState.place==='mode'&&remoteState.game===game)});
 // =====================================================================
 // MORE GAMES: 18 extra games in three new rooms (everything above is unchanged)
@@ -6892,7 +6894,8 @@ function renderAllExperiences(filter='all',room=false){
   $('games').textContent='';
   const modes={ar:['AR Experiences','Augmented experiences that use your real surroundings.'],vr:['VR & 3D Worlds','Explore fully virtual worlds and body-tracking game collections.'],mr:['Mixed Reality','Enter your original mixed-reality world and bring floating apps into your real room.'],all:['Explore Experiences','Choose any experience to begin your adventure.']};
   const [heading,intro]=modes[filter]||modes.all; $('pickHeading').textContent=room?'Choose a game for your room':heading; $('pickIntro').textContent=room?'Room code: '+(roomCode||'creating…')+' · Share this code, then choose a game for everyone.':intro;
-  // Standalone hand-controlled games are 3D/VR worlds.
+  if(filter==='all'||filter==='vr') for(const [label,file] of [['🚗 ONE HAND DRIVE','onehand.html'],['🏍 BIKE TRIP','biketrip.html'],['🏜 DUSTY ROAD SURVIVAL','dustyroad.html']]){
+    const b=document.createElement('button'); b.textContent=label; b.dataset.mode='vr'; b.onclick=()=>location.href=file+(room&&roomCode?'?code='+roomCode:''); $('games').append(b); }
   Object.entries(GAMES).forEach(([id,g])=>{ if(filter==='all'||filter==='vr') addExperienceCard($('games'),g.icon+' '+g.name,'game',id,'vr',room); });
   // All room collections below are virtual 3D worlds. Body Sports uses body tracking,
   // but it is not the passthrough MR mode.
@@ -6992,6 +6995,3 @@ window.uhPad = { cars, walk:stickSet, look(dx,dy){ yaw -= dx; pitch = clamp(pitc
 <script src="gamepad.js"></script>
 </body>
 </html>
-<script>(()=>{ const box=document.getElementById('modeButtons'); if(!box) return; const b=document.createElement('button'); b.textContent='ONE HAND DRIVE'; b.onclick=()=>location.href='onehand.html'; box.append(b); })();</script>
-<script>(()=>{ const box=document.getElementById('modeButtons'); if(!box) return; const b=document.createElement('button'); b.textContent='BIKE TRIP'; b.onclick=()=>location.href='biketrip.html'; box.append(b); })();</script>
-<script>(()=>{ const box=document.getElementById('modeButtons'); if(!box) return; const b=document.createElement('button'); b.textContent='DUSTY ROAD'; b.onclick=()=>location.href='dustyroad.html'; box.append(b); })();</script>

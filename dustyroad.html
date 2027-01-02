@@ -4,7 +4,7 @@
 #lobby{position:fixed;inset:0;background:#2b1e10f5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:2}[hidden]{display:none!important}</style>
 <div id="hud"></div><div id="top"></div><div id="pad"><span></span><button data-k="up">▲</button><span></span><button data-k="left">◀</button><button data-k="down">▼</button><button data-k="right">▶</button></div><button id="use">Use</button>
 <div id="lobby"><h2>Dusty Road Survival</h2><input id="code" inputmode="numeric" maxlength="6" placeholder="Room code"><button id="new">New journey</button><button id="cont">Continue saved journey</button><div id="msg">Leave the code empty to play alone.</div></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="cc3d.js"></script>
 <script>
 const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=n=>{const x=Math.sin(n*127.1)*43758.5;return x-Math.floor(x)},END=20000;
 const NEED={Wheel:4,Door:2,Roof:1,Bumper:1,Trunk:1,Engine:1},NAMES=Object.keys(NEED);
@@ -22,7 +22,7 @@ for(const side of [-1,1]){const pts=[];for(let d=-400,i=0;d<=END+400;d+=260,i++)
  const line=new THREE.CatmullRomCurve3(pts).getPoints(pts.length*8),p=[],ix=[];
  line.forEach((q,i)=>{p.push(q.x-side*55,0,q.z, q.x,q.y+rnd(i+side*9)*12,q.z, q.x+side*70,0,q.z);if(i<line.length-1){const k=i*3;for(const j of [0,1])ix.push(k+j,k+j+1,k+j+3,k+j+1,k+j+4,k+j+3)}});
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();mesh(g,0xa8703f,0,0,0)}
-function house(x,d,c,w){const g=new THREE.Group();g.position.set(x,0,-d);scene.add(g);box(w,.1,8,0x6b5640,0,.05,0,g);box(w,3,.3,c,0,1.5,-4,g);box(w,3,.3,c,0,1.5,4,g);box(.3,3,8,c,Math.sign(x)*w/2,1.5,0,g);box(w+1,.3,9,0x7a4a30,0,3.15,0,g)}
+function house(x,d,c,w){CC.house(scene,x,0,-d,x<0?Math.PI/2:-Math.PI/2,c,w-1)}
 // the starting house, then buildings and wrecks with loot
 const loot=[],wrecks=[];
 const item=(id,type,x,d)=>{const c={Food:0x8a9a3a,Water:0x3498db,Fuel:0xc0392b,Wheel:0x151515,Engine:0x666a70}[type]||0xd9822b;loot.push({id,type,x,d,m:box(.6,type==='Wheel'?.8:.5,.6,c,x,.5,-d)})};
@@ -31,11 +31,12 @@ const EARLY=['Wheel','Wheel','Wheel','Wheel','Engine','Fuel','Door','Roof','Door
 for(let i=0;i<99;i++){const d=60+i*200,x=(i%2?1:-1)*14,market=i%3===2;house(x,d,market?0x8fb0a0:0xb59a7a,market?12:9);
  item(i+'a',EARLY[i*2]||NAMES[Math.floor(rnd(i)*6)],x,d-2);item(i+'b',EARLY[i*2+1]||['Food','Water','Fuel'][Math.floor(rnd(i+50)*3)],x,d+2);
  if(i%2){const wd=d+100,rare=rnd(i+200),w={id:'w'+i,x:-8,d:wd,parts:rare>.85?4:rare>.5?2:1,fuel:rare>.85?40:rare>.5?20:8,rank:rare>.85?'Rare truck':rare>.5?'Used car':'Rusty wreck'};wrecks.push(w);
-  box(2,.9,w.rank==='Rare truck'?6:4,rare>.85?0x2e6da4:rare>.5?0x8a8f96:0x7a4020,-8,.8,-wd);box(1.8,.8,1.8,0x3a3f46,-8,1.6,-wd)}}
+  const wc=CC.car(rare>.85?4:rare>.5?0:1,rare>.85?0x2e6da4:rare>.5?0x8a8f96:0x7a4020);wc.position.set(-8,0,-wd);scene.add(wc)}}
+CC.skin(scene,{[0xcfa566]:['walk',1],[0x4a443d]:['asphalt'],[0xc9b08a]:['facade'],[0x8fb0a0]:['facade'],[0xb59a7a]:['facade'],[0x6b5640]:['bark']});
 // the team's car: parts appear as they are fitted
 const carG=new THREE.Group();scene.add(carG);box(2,.5,4.2,0x8a4b25,0,.7,0,carG);box(.1,.8,.1,0x333333,-.9,1.4,-.7,carG);box(.1,.8,.1,0x333333,.9,1.4,-.7,carG);box(1.8,.25,.4,0x222222,0,1.05,-.9,carG);
 const PART={Wheel:[[-1.1,-1.4],[1.1,-1.4],[-1.1,1.4],[1.1,1.4]].map(([x,z])=>box(.35,.85,.85,0x111111,x,.45,z,carG)),Door:[-1,1].map(s=>box(.1,.7,1.4,0x9a5a30,s,1.2,.1,carG)),Roof:[box(2,.1,2.2,0x9a5a30,0,1.85,.3,carG)],Bumper:[box(2.2,.25,.2,0xbbbbbb,0,.6,-2.2,carG)],Trunk:[box(1.9,.5,.9,0x9a5a30,0,1.2,1.65,carG)],Engine:[box(1,.4,.9,0x666a70,0,1.1,-1.55,carG)]};
-const traffic=Array.from({length:8},(_,i)=>box(2,1.4,4.5,[0x7f8c8d,0xa93226,0x1f618d][i%3],0,1,0));
+const traffic=Array.from({length:8},(_,i)=>{const g=CC.car(i%6,[0x7f8c8d,0xa93226,0x1f618d][i%3]);scene.add(g);return g});
 const save=q=>{try{localStorage.setItem('dustSave',JSON.stringify(st));if(!q)tell('Journey saved')}catch(e){tell('Could not save')}};
 const send=o=>ws?.readyState===1&&ws.send(JSON.stringify({k:'dub',...o}));
 // every shared change goes through apply(), on this phone and on friends' phones
@@ -74,8 +75,8 @@ function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/10
  const m=st.me,c=st.car,f=(keys.up||0)-(keys.down||0),s=(keys.right||0)-(keys.left||0);
  if(st.driver===myId){v=clamp(v+(st.fuel>0?f:0)*8*dt-v*.25*dt,-6,28);if(!f&&Math.abs(v)<1)v=0;c.h+=s*clamp(v/8,-1,1)*1.3/(1+Math.abs(v)/40)*dt;c.x=clamp(c.x+Math.sin(c.h)*v*dt,-40,40);c.d=clamp(c.d+Math.cos(c.h)*v*dt,0,END);st.fuel=Math.max(0,st.fuel-Math.abs(v)*dt*.04);m.x=c.x;m.d=c.d;yaw+=(-c.h-yaw)*Math.min(1,dt*4)}
  else if(m.riding){m.x=c.x;m.d=c.d;if(!st.driver)m.riding=0}
- else{m.x=clamp(m.x+(-Math.sin(yaw)*f+Math.cos(yaw)*s)*5*dt,-45,45);m.d=clamp(m.d+(Math.cos(yaw)*f+Math.sin(yaw)*s)*5*dt,-15,END)}
- traffic.forEach((g,i)=>{const way=i%2?1:-1,d=((i*END/8+way*11*Date.now()/1000)%END+END)%END;g.position.set(way*2.8,1,-d);
+ else{const nx=clamp(m.x+(-Math.sin(yaw)*f+Math.cos(yaw)*s)*5*dt,-45,45),nd=clamp(m.d+(Math.cos(yaw)*f+Math.sin(yaw)*s)*5*dt,-15,END);if(CC.free(nx,-m.d))m.x=nx;if(CC.free(m.x,-nd))m.d=nd}
+ traffic.forEach((g,i)=>{const way=i%2?1:-1,d=((i*END/8+way*11*Date.now()/1000)%END+END)%END;g.position.set(way*2.8,0,-d);g.rotation.y=way<0?Math.PI:0;
   if(st.driver===myId&&Math.abs(d-c.d)<4&&Math.abs(c.x-way*2.8)<2){v=0;c.x=way*-2.8;if(st.fit.Wheel){st.fit.Wheel--;send({t:'world',world:{fit:st.fit}})}tell('Crash! A wheel came off')}});
  m.food=Math.max(0,m.food-dt*.15);m.water=Math.max(0,m.water-dt*.22);if(!m.food||!m.water)m.health-=dt;
  if(m.health<=0){Object.assign(m,{x:-14,d:0,health:100,food:60,water:60});if(st.driver===myId)act('driver',0);tell('You collapsed and woke up at home')}
