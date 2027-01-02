@@ -665,7 +665,7 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
   function traction(dt){ const x=pos.x, z=pos.z, v=Math.abs(cars.v), off=edge(x,z)>0.5, zn=zone(x,z);
     let g=muddy(x,z)?0.18:zn==='snow'?0.28:zn==='desert'&&off?0.4:off?0.6:URBAN.includes(zn)?1:0.75;
     for(const r of [ROAD.get(Math.floor(x/RC)+','+Math.floor(z/RC))]) if(!r) g=Math.min(g,0.6);
-    cars.slip=(cars.slip??1)+(g-(cars.slip??1))*Math.min(1,dt*6);
+    cars.slip=(cars.slip??1)+((g<1?Math.min(1,g*(0.7+stat(carId).off*0.07)):g)-(cars.slip??1))*Math.min(1,dt*6);
     const side=Math.abs(cars.vl||0); if(side>3.5){ if((skid-=dt)<=0&&ac){ skid=0.11; burst(off?600:1900,0.16,Math.min(0.28,side*0.018),'bandpass'); cars.puff(new THREE.Vector3(x+Math.sin(cars.h)*1.8,pos.y-1.7,z+Math.cos(cars.h)*1.8),off); } } }
   let mudG;
   function live(dt){ traction(dt); garageTick(dt); engine(); const f=Math.exp(-3*dt); pos.x+=(cars.kx||0)*dt; pos.z+=(cars.kz||0)*dt; cars.h+=(cars.spin||0)*dt; cars.kx=(cars.kx||0)*f; cars.kz=(cars.kz||0)*f; cars.spin=(cars.spin||0)*f; clock+=dt; lampM?.forEach((m,a)=>m.color.set(green(a)?0x35e06a:0xff3322));
@@ -685,7 +685,7 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
     for(const f of [311,467,739,1123]) note('square',f*(0.9+Math.random()*0.2),f*0.7,0.18+Math.random()*0.2,k*0.07);
     if(k>0.5) for(let n=0;n<9;n++) note('triangle',2500+Math.random()*3500,2000,0.08,k*0.08,0.08+n*0.035+Math.random()*0.03);
     S_.vp-=k*1.6; S_.vy-=k*1.2; S_.vr+=(Math.random()-0.5)*k*2; if(k>0.35&&Math.random()<0.7) cars.jolt=1; if(k>0.6) cars.wob=1; }
-  function bump(c,q){ const px=pos.x-q.x, pz=pos.z-q.z, d=Math.hypot(px,pz); if(d>=3.4||!d) return; const nx=px/d, nz=pz/d, fx=-Math.sin(cars.h), fz=-Math.cos(cars.h), into=Math.max(0,-(fx*nx+fz*nz)*Math.sign(cars.v)), v=Math.abs(cars.v), side=into<0.5;
+  function bump(c,q){ const px=pos.x-q.x, pz=pos.z-q.z, d=Math.hypot(px,pz); if(d>=3.4&&d<5.2&&Math.abs(cars.v)>30&&performance.now()-(c.nm||0)>5000){ c.nm=performance.now(); pay(100,'Near miss'); } if(d>=3.4||!d) return; const nx=px/d, nz=pz/d, fx=-Math.sin(cars.h), fz=-Math.cos(cars.h), into=Math.max(0,-(fx*nx+fz*nz)*Math.sign(cars.v)), v=Math.abs(cars.v), side=into<0.5;
     pos.x+=nx*(3.4-d); pos.z+=nz*(3.4-d); if(v<3){ if(into>0.3){ c.kx=-nx*3; c.kz=-nz*3; c.spin=0; c.stun=0.4; } return; } const push=v*(side?0.25:0.7);
     c.kx=-nx*push; c.kz=-nz*push; c.spin=(fx*nz-fz*nx>0?1:-1)*push*0.18; c.rv=(c.rv||0)+push*0.08; c.stun=side?1:2.5; crash(v*(side?0.5:into),side,nx,nz); cars.v*=side?0.95:0.65; }
   function suspend(dt,slope){ const s=S_, h=Math.min(dt,0.033), v=Math.abs(cars.v), lift=pos.y;
@@ -699,7 +699,7 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
     if(s.ay===undefined||Math.hypot(pos.x-s.px,pos.z-s.pz)>10){ s.ay=lift; s.avy=0; s.g=lift; } s.px=pos.x; s.pz=pos.z;
     const rise=(lift-s.g)/Math.max(h,0.001); s.g=lift; s.avy-=16*h; s.ay+=s.avy*h;
     if(s.ay<=lift){ const hit=rise-s.avy; s.ay=lift; s.avy=clamp(rise,-12,9);
-      if(s.air>0.25&&hit>4){ s.vy-=Math.min(4,hit*0.3); s.vp-=Math.min(2,hit*0.12); cars.jolt=1; if(hit>8){ cars.wob=1; cars.dmg=Math.min(100,(cars.dmg||0)+hit); } cars.v*=0.92; if(ac){ note('sine',90,30,0.45,Math.min(0.9,hit*0.08)); burst(320,0.3,Math.min(0.8,hit*0.07),'lowpass'); } } s.air=0; }
+      if(s.air>0.25&&hit>4){ s.vy-=Math.min(4,hit*0.3); s.vp-=Math.min(2,hit*0.12); cars.jolt=1; if(hit>8){ cars.wob=1; cars.dmg=Math.min(100,(cars.dmg||0)+hit); } cars.v*=0.92; if(s.air>0.5) pay(Math.round(s.air*300),'Big jump'); if(ac){ note('sine',90,30,0.45,Math.min(0.9,hit*0.08)); burst(320,0.3,Math.min(0.8,hit*0.07),'lowpass'); } } s.air=0; }
     else s.air=(s.air||0)+h;
     const up=s.ay-lift, tilt=clamp(Math.atan(slope),-0.5,0.5); cars.tilt=(cars.tilt||0)+((s.air>0.2?0:tilt)-(cars.tilt||0))*Math.min(1,h*6); pos.y+=up; cars.cab.g.position.y+=up; cars.me.position.y=lift-2+up;
     const rx=Math.cos(cars.h)*1.2, rz=-Math.sin(cars.h)*1.2, bank=clamp(Math.atan((H(pos.x-rx,pos.z-rz)-H(pos.x+rx,pos.z+rz))/2.4),-0.4,0.4);
@@ -712,9 +712,12 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
   const wheelG=()=>paintParts([[new THREE.CylinderGeometry(0.34,0.34,0.24,14).rotateZ(Math.PI/2),0x1c1c1f],[new THREE.CylinderGeometry(0.2,0.2,0.26,8).rotateZ(Math.PI/2),0xcfd3d8],[new THREE.BoxGeometry(0.28,0.34,0.06),0x55585e]]);
   const made={};
   function shape(t,col,noWheels){ const key=t+':'+col+':'+!!noWheels; if(made[key]) return made[key]; const [,L,h,belt,c]=STYLE[t], X=v=>v*L;
-    const parts=[[prism([[X(-0.5),0.34],[X(0.48),0.34],[X(0.5),0.55],[X(0.47),0.72],[X(0.3),belt-0.05],[X(0.18),belt],[X(-0.47),belt],[X(-0.5),belt-0.18]],1.82,0.1),col],
-      [prism([[X(c[0]),belt],[X(c[3]),belt],[X(c[2]),h-0.05],[X(c[1]),h-0.05]],1.66,0.08),0x2b3a4a],[prism([[X(c[1])-0.03,h-0.1],[X(c[2])+0.03,h-0.1],[X(c[2])-0.1,h],[X(c[1])+0.1,h]],1.62,0.04),col]];
+    const arch=cx=>Array.from({length:7},(_,i)=>{ const a=Math.PI*(1-i/6); return [cx+0.42*Math.cos(a),0.34+0.42*Math.sin(a)]; }),
+      parts=[[prism([[X(-0.5),0.4],...arch(X(-0.31)),...arch(X(0.31)),[X(0.48),0.36],[X(0.5),0.55],[X(0.47),0.72],[X(0.3),belt-0.05],[X(0.18),belt],[X(-0.47),belt],[X(-0.5),belt-0.18]],1.82,0.1),col],
+      [prism([[X(c[0]),belt],[X(c[3]),belt],[X(c[2]),h-0.07],[(X(c[1])+X(c[2]))/2,h-0.02],[X(c[1]),h-0.07]],1.66,0.08),0x2b3a4a],[prism([[X(c[1])-0.03,h-0.1],[X(c[2])+0.03,h-0.1],[X(c[2])-0.1,h],[X(c[1])+0.1,h]],1.62,0.04),col]];
     for(const x of [-0.6,0.6]) parts.push(solid(0.4,0.12,0.06,x,0.68,L/2-0.07,0xfff2c0),solid(0.4,0.12,0.06,x,belt-0.16,-L/2,0xd9261c),solid(0.18,0.12,0.2,x*1.6,belt+0.05,X(c[3])-0.15,col));
+    if(t===3) parts.push(solid(1.7,0.07,0.3,0,belt+0.22,-L/2+0.2,col),solid(0.08,0.22,0.1,-0.6,belt+0.1,-L/2+0.2,col),solid(0.08,0.22,0.1,0.6,belt+0.1,-L/2+0.2,col));
+    if(t===4) for(const x of [-0.84,0.84]) parts.push(solid(0.1,0.22,L*0.36,x,belt+0.08,-L*0.3,col));
     if(!noWheels) for(const x of [-0.82,0.82]) for(const z of [-0.31,0.31]) parts.push([wheelG().translate(x,0.34,X(z)),null]);
     const flat=[]; for(const [g,hex] of parts){ if(hex!==null){ flat.push(paintParts([[g,hex]])); } else flat.push(g); }
     const out=new THREE.BufferGeometry(); for(const n of ['position','normal','color']) out.setAttribute(n,new THREE.Float32BufferAttribute(flat.flatMap(g=>Array.from(g.attributes[n].array)),3)); return made[key]=out; }
@@ -724,7 +727,16 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
   // ---------- 222 cars to own (6 body styles x 37 paints and trims) ----------
   const CATALOG=Array.from({length:222},(_,n)=>{ const t=n%6, k=n/6|0, col=new THREE.Color().setHSL((k*0.137)%1,k%7===6?0.05:0.7,0.22+(k%5)*0.13).getHex(); return {t,col,name:['Nova','Rapta','Monsoon','Tiger','Comet','Falcon','Zephyr'][k%7]+' '+STYLE[t][0]+' '+(100+k*10)}; });
   let carId=0;
-  function useCar(id){ carId=id; const c=CATALOG[id]; cars.pick=[1,1,2,0,2,2][c.t]; cars.makeMine(); }
+  // ---------- owning, stats, money ----------
+  let own={0:{}}; try{ own=JSON.parse(localStorage.getItem('ccOwn'))||own; }catch(e){}
+  const BASE=[[58,6,3,5,4000],[52,6,4,5,3000],[50,5,8,4,8000],[72,9,2,9,15000],[48,5,10,4,9000],[42,3,5,2,5000]];
+  function stat(id){ const c=CATALOG[id], [sp,ac_,off,dr,price]=BASE[c.t], u=own[id]||{}, k=id/6|0;
+    return {speed:sp+(k%5)*1.5+(u.e||0)*4, accel:ac_+(u.e||0), off:off+(u.t||0), drift:dr, price:price+k*400}; }
+  const keep=()=>{ if(own[carId]) own[carId].d=cars.dmg||0; try{ localStorage.setItem('ccOwn',JSON.stringify(own)); }catch(e){} };
+  function useCar(id){ carId=id; const c=CATALOG[id]; cars.pick=[1,1,2,0,2,2][c.t]; cars.dmg=own[id]?.d||0; seen=cars.dmg; cars.makeMine(); }
+  function pay(n,text){ save.tag.money+=n; store(); sfx('coin'); say(text+' +$'+n); }
+  let seen=0, lastV=0;
+  const wrapDrift=cars.endDrift; cars.endDrift=function(){ const p=Math.round(this.points); wrapDrift.call(this); if(p>=50) pay(Math.round(p/10),'Drift bonus'); };
   // ---------- dealership and garage ----------
   const PL=[];
   function places(){ const [ox,oz]=RACE[0];
@@ -735,19 +747,43 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
       add(30,1,30,0x8d877c,0,-0.35,0); add(20,7,1,n?0x6b7078:0x9fc4d6,0,3.6,-13); add(1,7,9,0xd9cfc0,-10,3.6,-9); add(1,7,9,0xd9cfc0,10,3.6,-9); add(22,0.6,11,n?0xb9822a:0x3d5fa8,0,7.3,-8);
       const sign=new THREE.Mesh(new THREE.PlaneGeometry(14,3.5),new THREE.MeshBasicMaterial({side:2,map:canvasTex(512,128,g=>{ g.fillStyle=n?'#b9822a':'#2f8f55'; g.fillRect(0,0,512,128); g.fillStyle='#fff'; g.font='bold 72px sans-serif'; g.textAlign='center'; g.fillText(n?'GARAGE':'CAR DEALER',256,90); })})); sign.position.set(p.x,y+10,p.z-3); group.add(sign);
       if(!n) [-11,11].forEach((x,k)=>{ for(const z of [0,7]){ const m=model((k*2+z)%6,CATALOG[k*40+z*3].col); m.position.set(p.x+x,y+0.15,p.z+z); group.add(m); } }); }); }
-  let panel, shut=false, saveT=0;
-  function menu(n){ panel?.remove(); panel=document.createElement('div'); panel.style.cssText='position:fixed;left:4%;right:4%;top:8%;max-height:75%;overflow:auto;z-index:95;background:#161a22ee;color:#fff;border-radius:14px;padding:12px;font:16px sans-serif;touch-action:pan-y'; document.body.append(panel);
-    const btn=(text,fn,col='#2c3342')=>{ const b=document.createElement('button'); b.textContent=text; b.style.cssText='margin:4px;padding:10px;border-radius:8px;border:2px solid '+col+';background:#222836;color:#fff'; b.onclick=fn; panel.append(b); };
-    btn('✕ Close',()=>{ panel.remove(); panel=null; },'#fff');
-    if(n) btn('🔧 Repair car (damage '+Math.round(cars.dmg||0)+'%)',()=>{ cars.dmg=0; persist(); panel.remove(); panel=null; say('Car repaired.'); },'#f0b429');
-    else { panel.append(' 222 cars, free to pick'); panel.append(document.createElement('br')); CATALOG.forEach((c,id)=>btn(c.name,()=>{ useCar(id); persist(); say('Now driving '+c.name); },'#'+c.col.toString(16).padStart(6,'0'))); } }
+  let panel, shut=false, saveT=0, gl, stage, car3d, spin;
+  const shutMenu=()=>{ cancelAnimationFrame(spin); panel?.remove(); panel=null; };
+  function preview(id){ try{ if(!gl){ gl=new THREE.WebGLRenderer({antialias:true,alpha:true}); gl.setSize(320,180,false); gl.domElement.style.cssText='width:100%;max-width:420px';
+        stage=new THREE.Scene(); const sun=new THREE.DirectionalLight(0xffffff,1.6); sun.position.set(3,6,4); stage.add(sun,new THREE.HemisphereLight(0xffffff,0x445066,1.4)); }
+      if(car3d) stage.remove(car3d); const c=CATALOG[id]; car3d=model(c.t,c.col); stage.add(car3d);
+      const eye=new THREE.PerspectiveCamera(35,16/9,0.1,50); eye.position.set(0,2.6,8); eye.lookAt(0,0.7,0);
+      cancelAnimationFrame(spin); const turn=t=>{ car3d.rotation.y=t/1500; gl.render(stage,eye); spin=requestAnimationFrame(turn); }; turn(performance.now()); return gl.domElement; }catch(e){ return ''; } }
+  function menu(n,at=carId,sort=''){ shutMenu(); keep(); cars.v=0;
+    let list=CATALOG.map((c,i)=>i); if(n) list=list.filter(i=>own[i]); if(sort) list.sort((a,b)=>stat(b)[sort]-stat(a)[sort]);
+    let k=Math.max(0,list.indexOf(at)); const id=list[k], c=CATALOG[id], s=stat(id), u=own[id];
+    panel=document.createElement('div'); panel.style.cssText='position:fixed;inset:0;overflow:auto;z-index:95;background:#121722f5;color:#fff;font:15px sans-serif;text-align:center;padding:10px;touch-action:pan-y'; document.body.append(panel);
+    const add=(html)=>{ const d=document.createElement('div'); d.innerHTML=html; panel.append(d); return d; };
+    const btn=(box,text,fn,bg='#2c3650')=>{ const b=document.createElement('button'); b.textContent=text; b.style.cssText='margin:3px;padding:9px 12px;border:0;border-radius:8px;color:#fff;background:'+bg; b.onclick=fn; box.append(b); };
+    const top=add('<b>'+(n?'Your garage':'Car dealer')+'</b> &nbsp;$'+save.tag.money+' '); btn(top,'Close',shutMenu);
+    const tabs=add(''); for(const [label,key] of [['All',''],['Fastest','speed'],['Best off-road','off']]) btn(tabs,label,()=>menu(n,key?-1:id,key),key===sort?'#2f8f55':undefined);
+    const show=add(''); show.style.touchAction='none'; show.append(preview(id));
+    const step=d=>menu(n,list[(k+d+list.length)%list.length],sort); let x0;
+    show.onpointerdown=e=>{ x0=e.clientX; show.setPointerCapture(e.pointerId); }; show.onpointerup=e=>{ if(Math.abs(e.clientX-x0)>40) step(e.clientX<x0?1:-1); };
+    const nav=add(''); btn(nav,'◀',()=>step(-1)); nav.append(' '+c.name+' ('+(k+1)+'/'+list.length+') '); btn(nav,'▶',()=>step(1));
+    const bar=(l,v,max)=>'<div style="display:flex;gap:8px;max-width:340px;margin:4px auto"><span style="width:80px;text-align:left">'+l+'</span><progress style="flex:1" max="'+max+'" value="'+v+'"></progress></div>';
+    add(bar('Speed',s.speed,92)+bar('Pickup',s.accel,12)+bar('Off-road',s.off,13)+bar('Drift',s.drift,10)+Math.round(s.speed*3.6)+' km/h top speed');
+    const act=add(''), spend=(cost,fn)=>()=>{ if(save.tag.money<cost) return say('You need $'+cost+'. Race, drift or jump to earn it.'); save.tag.money-=cost; store(); fn(); keep(); menu(n,id,sort); };
+    if(!u) btn(act,'Buy for $'+s.price,spend(s.price,()=>{ own[id]={}; useCar(id); persist(); }),'#2f8f55');
+    else if(id!==carId) btn(act,'Drive this car',()=>{ useCar(id); persist(); menu(n,id,sort); },'#2f8f55');
+    else act.append('You are driving this car');
+    if(n&&u){ for(const [key,label] of [['e','Engine'],['t','Tyres'],['a','Armour']]){ const l=u[key]||0, cost=1500*(l+1); if(l<3) btn(act,label+' '+l+'/3: $'+cost,spend(cost,()=>u[key]=l+1)); else act.append(' '+label+' maxed '); }
+      const d=Math.ceil(u.d||0), cost=d*15; if(d) btn(act,'Repair '+d+'% damage: $'+cost,spend(cost,()=>{ u.d=0; if(id===carId) cars.dmg=seen=0; }),'#b9822a'); } }
   const persist=()=>{ try{ localStorage.setItem('ccState',JSON.stringify({x:pos.x,z:pos.z,h:cars.h,id:carId,dmg:cars.dmg||0})); }catch(e){} };
-  function garageTick(dt){ if((saveT+=dt)>1){ saveT=0; persist(); }
+  function garageTick(dt){ if((saveT+=dt)>1){ saveT=0; persist(); keep(); }
+    if((cars.dmg||0)>seen) cars.dmg=seen+(cars.dmg-seen)*(1-(own[carId]?.a||0)*0.2); seen=cars.dmg||0;
+    const st=stat(carId), dv=cars.v-lastV; if(dv>0&&dv<2) cars.v+=dv*(st.accel-6)*0.08; lastV=cars.v;
+    if(cars.race?.done&&!cars.race.paid){ cars.race.paid=true; pay(1500+Math.max(0,Math.round(180-cars.race.time))*10,'Race finished'); }
     const n=PL.findIndex(p=>Math.hypot(p.x-pos.x,p.z-pos.z)<11); if(n<0) shut=false; else if(!shut&&Math.abs(cars.v)<5){ shut=true; menu(n); }
-    const d=cars.dmg||0, top=75*(1-d/200); cars.v=Math.min(cars.v,top); if(d>50&&Math.random()<dt*d/12) cars.puff(new THREE.Vector3(pos.x-Math.sin(cars.h)*1.8,pos.y-0.9,pos.z-Math.cos(cars.h)*1.8),false); }
+    const d=cars.dmg||0, top=st.speed*(1-d/200); cars.v=Math.min(cars.v,top); if(d>50&&Math.random()<dt*d/12) cars.puff(new THREE.Vector3(pos.x-Math.sin(cars.h)*1.8,pos.y-0.9,pos.z-Math.cos(cars.h)*1.8),false); }
   function go(n){ const p=PL[n]; if(!p) return; pos.x=p.x; pos.z=p.z+4; cars.v=cars.vl=0; shut=false; }
   const start=cars.start; cars.start=function(){ start.call(this); this.lookX=this.lookY=0; let q; try{ q=JSON.parse(localStorage.getItem('ccState')); }catch(e){}
-    if(q&&isFinite(q.x)&&isFinite(q.z)){ pos.x=q.x; pos.z=q.z; this.h=this.md=this.camH=q.h||0; this.dmg=q.dmg||0; useCar(CATALOG[q.id]?q.id:0); }
+    if(q&&isFinite(q.x)&&isFinite(q.z)){ pos.x=q.x; pos.z=q.z; this.h=this.md=this.camH=q.h||0; this.dmg=q.dmg||0; useCar(own[q.id]?q.id:0); } else useCar(0);
     for(const b of [...document.querySelectorAll('#abilities button')]) if(/🚗 CAR|PAINT/.test(b.textContent)) b.remove();
     button('🏪 DEALER',()=>go(0)); button('🔧 GARAGE',()=>go(1)); };
   addEventListener('pagehide',()=>{ if(mini.style.display==='block') persist(); });
