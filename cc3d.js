@@ -86,3 +86,12 @@ CC.indie=(scene,sunset)=>{const sun=new THREE.DirectionalLight(0xffc48a,.9);sun.
  for(const o of scene.children)if(o.isHemisphereLight){o.color.set(0xbcd8ff);o.groundColor.set(0xc9a27a)}
  if(sunset){const c=document.createElement('canvas');c.width=2;c.height=256;const g=c.getContext('2d'),l=g.createLinearGradient(0,0,0,256);[[0,'#3b4a86'],[.35,'#b0719a'],[.55,'#ffb477'],[1,'#ffd9a0']].forEach(s=>l.addColorStop(...s));g.fillStyle=l;g.fillRect(0,0,2,256);
   scene.background=new THREE.CanvasTexture(c);scene.fog=new THREE.FogExp2(0xe9a985,.006)}};
+
+CC.full=()=>{const b=document.createElement('button');b.textContent='⛶';b.style.cssText='position:fixed;right:8px;top:30%;z-index:9999;font-size:22px;padding:8px 12px';document.body.append(b);
+ b.onclick=()=>{const d=document,e=d.documentElement;if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else{(e.requestFullscreen||e.webkitRequestFullscreen).call(e);screen.orientation?.lock?.('landscape')?.catch(()=>{})}}};
+CC.air=(scene,cam)=>{const n=300,a=new Float32Array(n*3).map((v,i)=>i%3===1?Math.random()*5:(Math.random()-.5)*60),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));
+ const dust=new THREE.Points(g,new THREE.PointsMaterial({color:0xe0bd85,size:.09,transparent:true,opacity:.7}));dust.frustumCulled=false;scene.add(dust);
+ const clouds=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.75,fog:false}),ball=new THREE.SphereGeometry(1,8,6);scene.add(clouds);
+ for(let i=0;i<14;i++){const c=new THREE.Group();c.position.set((Math.random()-.5)*400,55+Math.random()*30,(Math.random()-.5)*400);for(let k=0;k<4;k++){const s=new THREE.Mesh(ball,m);s.position.set(k*7-10,Math.random()*3,Math.random()*5);s.scale.set(9,4,6);c.add(s)}clouds.add(c)}
+ let last=0;const tick=t=>{requestAnimationFrame(tick);const dt=Math.min(.05,(t-last)/1000);last=t;dust.position.set(cam.position.x,cam.position.y-2,cam.position.z);for(let i=0;i<n*3;i+=3){a[i]+=dt*5;if(a[i]>30)a[i]=-30}g.attributes.position.needsUpdate=true;
+  clouds.position.set(cam.position.x,0,cam.position.z);for(const c of clouds.children){c.position.x+=dt*2;if(c.position.x>200)c.position.x=-200}};requestAnimationFrame(tick)};

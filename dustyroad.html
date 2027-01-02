@@ -6,7 +6,7 @@
 <div id="lobby"><h2>Dusty Road Survival</h2><input id="code" inputmode="numeric" maxlength="6" placeholder="Room code"><button id="mk">Create code</button><button id="new">New journey</button><button id="cont">Continue saved journey</button><div id="msg">Leave the code empty to play alone.</div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="cc3d.js"></script>
 <script>
-const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=n=>{const x=Math.sin(n*127.1)*43758.5;return x-Math.floor(x)},END=20000;
+const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=n=>{const x=Math.sin(n*127.1)*43758.5;return x-Math.floor(x)},END=60000;
 const NEED={Wheel:4,Door:2,Roof:1,Bumper:1,Trunk:1,Engine:1},NAMES=Object.keys(NEED);
 const fresh=()=>({taken:{},stock:{},fit:{},fuel:0,car:{x:6,d:8,h:0},driver:0,me:{x:-14,d:0,food:90,water:90,health:100,bag:{Food:2,Water:2}}});
 let st=fresh(),ws,myId=1,peers={},running=false,yaw=0,pitch=0,v=0,note='',noteT=0,sendT=0,saveT=0,torchOn=false,keys={};
@@ -28,14 +28,47 @@ const loot=[],wrecks=[];
 const item=(id,type,x,d)=>{const c={Food:0x8a9a3a,Water:0x3498db,Fuel:0xc0392b,Wheel:0x151515,Engine:0x666a70}[type]||0xd9822b;loot.push({id,type,x,d,m:box(.6,type==='Wheel'?.8:.5,.6,c,x,.5,-d)})};
 house(-13,0,0xc9b08a,9);item('s1','Food',-15,2);item('s2','Water',-15,-2);
 const EARLY=['Wheel','Wheel','Wheel','Wheel','Engine','Fuel','Door','Roof','Door','Bumper','Trunk','Fuel'];
-for(let i=0;i<99;i++){const d=60+i*200,x=(i%2?1:-1)*14,market=i%3===2;house(x,d,market?0x8fb0a0:0xb59a7a,market?12:9);
+const first=scene.children.length;
+for(let i=0;i<299;i++){const d=60+i*200,x=(i%2?1:-1)*14,market=i%3===2;house(x,d,market?0x8fb0a0:0xb59a7a,market?12:9);
  item(i+'a',EARLY[i*2]||NAMES[Math.floor(rnd(i)*6)],x,d-2);item(i+'b',EARLY[i*2+1]||['Food','Water','Fuel'][Math.floor(rnd(i+50)*3)],x,d+2);
  if(i%2){const wd=d+100,rare=rnd(i+200),w={id:'w'+i,x:-8,d:wd,parts:rare>.85?4:rare>.5?2:1,fuel:rare>.85?40:rare>.5?20:8,rank:rare>.85?'Rare truck':rare>.5?'Used car':'Rusty wreck'};wrecks.push(w);
   const wc=CC.car(rare>.85?4:rare>.5?0:1,rare>.85?0x2e6da4:rare>.5?0x8a8f96:0x7a4020);wc.position.set(-8,0,-wd);scene.add(wc)}}
+const far=scene.children.slice(first);
 CC.skin(scene,{[0xcfa566]:['walk',1],[0x4a443d]:['asphalt'],[0xc9b08a]:['facade'],[0x8fb0a0]:['facade'],[0xb59a7a]:['facade'],[0x6b5640]:['bark']});
-// the team's car: parts appear as they are fitted
-const carG=new THREE.Group();scene.add(carG);box(2,.5,4.2,0x8a4b25,0,.7,0,carG);box(.1,.8,.1,0x333333,-.9,1.4,-.7,carG);box(.1,.8,.1,0x333333,.9,1.4,-.7,carG);box(1.8,.25,.4,0x222222,0,1.05,-.9,carG);
-const PART={Wheel:[[-1.1,-1.4],[1.1,-1.4],[-1.1,1.4],[1.1,1.4]].map(([x,z])=>box(.35,.85,.85,0x111111,x,.45,z,carG)),Door:[-1,1].map(s=>box(.1,.7,1.4,0x9a5a30,s,1.2,.1,carG)),Roof:[box(2,.1,2.2,0x9a5a30,0,1.85,.3,carG)],Bumper:[box(2.2,.25,.2,0xbbbbbb,0,.6,-2.2,carG)],Trunk:[box(1.9,.5,.9,0x9a5a30,0,1.2,1.65,carG)],Engine:[box(1,.4,.9,0x666a70,0,1.1,-1.55,carG)]};
+// the team's car: curved body, round tyres, paint you choose
+const carG=new THREE.Group();scene.add(carG);
+const paint=new THREE.MeshPhongMaterial({color:0x8a4b25,shininess:80,specular:0x777777,side:2});
+const add=(g,m,x=0,y=0,z=0)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);carG.add(o);return o},flat=c=>new THREE.MeshPhongMaterial({color:c,shininess:60});
+const side=(w,draw)=>{const h=new THREE.Shape();draw(h);return new THREE.ExtrudeGeometry(h,{depth:w,bevelEnabled:true,bevelSize:.06,bevelThickness:.08,bevelSegments:3,curveSegments:16}).translate(0,0,-w/2).rotateY(Math.PI/2)};
+add(side(1.8,h=>{h.moveTo(-1.35,.5);h.lineTo(2,.5);h.quadraticCurveTo(2.3,.6,2.15,.9);h.quadraticCurveTo(1.6,1.18,.8,1.15);h.lineTo(-1.35,1.1)}),paint);
+const dark=flat(0x222222),chrome=flat(0xd8dde2),gold=flat(0xe0b020),tyre=flat(0x141414);
+const tube=(r,t)=>new THREE.TorusGeometry(r,t,12,28).rotateY(Math.PI/2),hub=new THREE.CylinderGeometry(.24,.24,.3,18).rotateZ(Math.PI/2);
+const spots4=[[-1.05,-1.45],[1.05,-1.45],[-1.05,1.45],[1.05,1.45]];
+const PART={Wheel:spots4.map(([x,z])=>{const w=add(tube(.31,.14),tyre,x,.45,z);w.add(new THREE.Mesh(hub,chrome));return w}),
+ 'Gold rims':[new THREE.Group()],
+ Door:[-1,1].map(k=>add(new THREE.BoxGeometry(.07,.45,1.4),paint,k*.98,1.05,.1)),
+ Roof:[add(side(1.75,h=>{h.moveTo(-1.25,1.85);h.quadraticCurveTo(-.4,2.5,.75,1.85);h.lineTo(.6,1.82);h.quadraticCurveTo(-.4,2.3,-1.12,1.82)}),paint)],
+ Bumper:[add(new THREE.CylinderGeometry(.13,.13,2.1,14).rotateZ(Math.PI/2),chrome,0,.6,-2.25)],
+ Trunk:[add(side(1.8,h=>{h.moveTo(-2.1,.5);h.lineTo(-1.35,.5);h.lineTo(-1.35,1.15);h.quadraticCurveTo(-2.05,1.15,-2.15,.85)}),paint)],
+ Engine:[add(new THREE.BoxGeometry(.9,.35,.8),flat(0x666a70),0,1.15,-1.35)],
+ Turbo:[add(new THREE.TorusGeometry(.2,.09,10,20),chrome,.4,1.42,-1.35)],
+ Spoiler:[add(new THREE.BoxGeometry(1.9,.07,.4),dark,0,1.5,2)]};
+for(const [x,z] of [[-.85,-.7],[.85,-.7],[-.85,1.15],[.85,1.15]])PART.Roof[0].attach(add(new THREE.CylinderGeometry(.04,.04,.75,8),dark,x,1.5,z));
+const rims=PART['Gold rims'][0];carG.add(rims);for(const [x,z] of spots4){const r=new THREE.Mesh(tube(.2,.045),gold);r.position.set(x+Math.sign(x)*.17,.45,z);rims.add(r)}
+const EXTRA=['Turbo','Spoiler','Gold rims'];for(const k of EXTRA){NAMES.push(k);NEED[k]=1}
+for(let i=0,d=1500;d<END-500;d+=2300,i++)loot.push({id:'x'+i,type:EXTRA[i%3],x:i%2?9:-9,d,m:mesh(new THREE.OctahedronGeometry(.45),0xffd54a,i%2?9:-9,.8,-d)});
+far.push(...loot.slice(-40).map(l=>l.m));
+// garages every 5 km for painting, and the buyer at the end
+const GARAGE=[];for(let d=20;d<END;d+=5000)GARAGE.push(d);GARAGE.push(END-30);
+for(const d of GARAGE){const a=scene.children.length;box(9,.3,8,0xd9534f,-11,4,-d);for(const x of [-15,-7])for(const z of [-3.5,3.5])box(.3,4,.3,0xdddddd,x,2,-d+z);far.push(...scene.children.slice(a))}
+const worth=()=>5000+NAMES.reduce((n,k)=>n+Math.min(st.fit[k]||0,NEED[k])*(EXTRA.includes(k)?25000:k==='Engine'?15000:4000),0)+(st.paint?6000:0);
+const panel=document.createElement('div');panel.style.cssText='position:fixed;left:8px;right:60px;top:38%;z-index:20;display:none;flex-wrap:wrap;gap:6px';document.body.append(panel);
+for(const c of ['#c4121a','#1565c0','#0f8a4b','#f2b705','#6b4fa0','#f2f2f2','#15171c','#ff5fa2']){const b=document.createElement('button');b.style.cssText='width:38px;height:38px;border-radius:50%;background:'+c;b.onclick=()=>act('paint',c);panel.append(b)}
+const sell=document.createElement('button');sell.style.cssText='padding:12px';panel.append(sell);
+sell.onclick=()=>{alert('Sold your car for ₹'+worth()+'!');localStorage.removeItem('dustSave');running=false;panel.style.display='none';$('lobby').hidden=false};
+setInterval(()=>{if(!running)return;for(const o of far)o.visible=Math.abs(-o.position.z-st.me.d)<450&&!loot.some(l=>l.m===o&&st.taken[l.id]);
+ const here=Math.hypot(st.car.x+11,0)<14&&GARAGE.some(d=>Math.abs(d-st.car.d)<12);panel.style.display=here?'flex':'none';paint.color.set(st.paint||'#8a4b25');
+ const end=st.car.d>END-60;sell.hidden=!end;sell.textContent='Sell car ₹'+worth()},300);
 const traffic=Array.from({length:8},(_,i)=>{const g=CC.car(i%6,[0x7f8c8d,0xa93226,0x1f618d][i%3]);scene.add(g);return g});
 const save=q=>{try{localStorage.setItem('dustSave',JSON.stringify(st));if(!q)tell('Journey saved')}catch(e){tell('Could not save')}};
 const send=o=>ws?.readyState===1&&ws.send(JSON.stringify({k:'dub',...o}));
@@ -43,7 +76,7 @@ const send=o=>ws?.readyState===1&&ws.send(JSON.stringify({k:'dub',...o}));
 function apply(e){const [t,a,b]=e;if(t==='take'){if(!st.taken[a]){st.taken[a]=1;st.stock[b]=(st.stock[b]||0)+1}}
  if(t==='fit'&&st.stock[a]>0){st.stock[a]--;if(a==='Fuel')st.fuel=Math.min(100,st.fuel+35);else st.fit[a]=(st.fit[a]||0)+1}
  if(t==='strip'){const n=st.taken[a]||0,w=wrecks.find(x=>x.id===a);if(n<w.parts){const k=NAMES[Math.floor(rnd(+a.slice(1)*9+n)*6)];st.stock[k]=(st.stock[k]||0)+1}else if(n===w.parts)st.fuel=Math.min(100,st.fuel+w.fuel);st.taken[a]=n+1}
- if(t==='driver')st.driver=a}
+ if(t==='driver')st.driver=a;if(t==='paint')st.paint=a}
 const act=(...e)=>{apply(e);send({t:'ev',e})};
 function connect(code){if(!code)return;ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
  ws.onopen=()=>ws.send(JSON.stringify({k:'dub',t:'join',code,name:'Survivor'}));ws.onerror=()=>tell('Server not reachable: playing alone');
@@ -73,7 +106,7 @@ addEventListener('pagehide',()=>running&&save(true));
 let last=performance.now();
 function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/1000);last=t;noteT-=dt;if(!running)return;
  const m=st.me,c=st.car,f=(keys.up||0)-(keys.down||0),s=(keys.right||0)-(keys.left||0);
- if(st.driver===myId){v=clamp(v+(st.fuel>0?f:0)*8*dt-v*.25*dt,-6,28);if(!f&&Math.abs(v)<1)v=0;c.h+=s*clamp(v/8,-1,1)*1.3/(1+Math.abs(v)/40)*dt;c.x=clamp(c.x+Math.sin(c.h)*v*dt,-40,40);c.d=clamp(c.d+Math.cos(c.h)*v*dt,0,END);st.fuel=Math.max(0,st.fuel-Math.abs(v)*dt*.04);m.x=c.x;m.d=c.d;yaw+=(-c.h-yaw)*Math.min(1,dt*4)}
+ if(st.driver===myId){v=clamp(v+(st.fuel>0?f:0)*8*dt-v*.25*dt,-6,st.fit.Turbo?44:28);if(!f&&Math.abs(v)<1)v=0;c.h+=s*clamp(v/8,-1,1)*1.3/(1+Math.abs(v)/40)*dt;c.x=clamp(c.x+Math.sin(c.h)*v*dt,-40,40);c.d=clamp(c.d+Math.cos(c.h)*v*dt,0,END);st.fuel=Math.max(0,st.fuel-Math.abs(v)*dt*.04);m.x=c.x;m.d=c.d;yaw+=(-c.h-yaw)*Math.min(1,dt*4)}
  else if(m.riding){m.x=c.x;m.d=c.d;if(!st.driver)m.riding=0}
  else{const nx=clamp(m.x+(-Math.sin(yaw)*f+Math.cos(yaw)*s)*5*dt,-45,45),nd=clamp(m.d+(Math.cos(yaw)*f+Math.sin(yaw)*s)*5*dt,-15,END);if(CC.free(nx,-m.d))m.x=nx;if(CC.free(m.x,-nd))m.d=nd}
  traffic.forEach((g,i)=>{const way=i%2?1:-1,d=((i*END/8+way*11*Date.now()/1000)%END+END)%END;g.position.set(way*2.8,0,-d);g.rotation.y=way<0?Math.PI:0;
@@ -81,7 +114,7 @@ function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/10
  m.food=Math.max(0,m.food-dt*.15);m.water=Math.max(0,m.water-dt*.22);if(!m.food||!m.water)m.health-=dt;
  if(m.health<=0){Object.assign(m,{x:-14,d:0,health:100,food:60,water:60});if(st.driver===myId)act('driver',0);tell('You collapsed and woke up at home')}
  carG.position.set(c.x,0,-c.d);carG.rotation.y=-c.h;for(const k in PART)PART[k].forEach((p,i)=>p.visible=i<(st.fit[k]||0));
- for(const l of loot)l.m.visible=!st.taken[l.id];
+ for(const l of loot)if(st.taken[l.id])l.m.visible=false;
  const day=clamp(Math.sin((Date.now()/1000%600)/600*6.28)+.7,.1,1);sky.setRGB(.85*day,.7*day,.5*day);scene.fog.color.copy(sky);sun.intensity=.15+day;
  const inCar=st.driver===myId||m.riding;cam.position.set(m.x,inCar?1.75:1.7,-m.d);cam.rotation.set(pitch,yaw,0,'YXZ');torch.position.copy(cam.position);torch.intensity=torchOn?1.6:0;
  if((sendT+=dt)>.08){sendT=0;send({t:'pos',x:m.x,d:m.d,car:c})}if((saveT+=dt)>5){saveT=0;save(true)}
@@ -92,3 +125,4 @@ function resize(){renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth
 </script>
 <script>CC.indie(scene,false);
 $('mk').onclick=()=>{$('code').value=String(Math.floor(100000+Math.random()*900000));tell('Code '+$('code').value);alert('Send this code to your friend, then tap New journey: '+$('code').value)};</script>
+<script>CC.full();CC.air(scene,cam);</script>
