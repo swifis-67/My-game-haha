@@ -1,0 +1,123 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>One Hand Drive</title>
+<style>body{margin:0;overflow:hidden;font:700 15px sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}canvas{display:block}
+button{min-height:46px;min-width:46px;border:2px solid #fff;border-radius:12px;background:#1d2344cc;color:#fff;font-weight:700}button.on{background:#27ae60}
+.box{position:fixed;display:flex;gap:6px;flex-wrap:wrap;bottom:max(8px,env(safe-area-inset-bottom))}#L{left:8px;width:42vw;align-items:end}#R{right:8px;width:46vw;justify-content:end}
+#steer{width:100%;height:46px}#hud{position:fixed;left:8px;top:8px;text-shadow:0 1px 3px #000;white-space:pre-line}#top{position:fixed;right:8px;top:8px;display:flex;gap:6px}
+#lobby{position:fixed;inset:0;background:#101830f2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:2}input#code{font-size:20px;text-align:center;width:150px}[hidden]{display:none!important}</style>
+<canvas id="dirt" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none"></canvas><div id="hud"></div><div id="top"><button id="wipe">Wipe window</button><button id="garage">Garage</button><button id="door">Open door</button><button id="save">Save journey</button><button id="exit">Exit</button></div>
+<div class="box" id="L"><input id="steer" type="range" min="-1" max="1" step="0.02" value="0" aria-label="Steering"><button data-hold="clutch">Clutch</button></div>
+<div class="box" id="R"><span id="gears"></span><button id="hand">Handbrake</button><button data-hold="brake">Brake</button><button data-hold="gas">Gas</button></div>
+<div id="lobby"><h2>One Hand Drive</h2><button id="cont">Continue saved journey (solo)</button><button id="solo">New solo drive</button>
+<input id="code" inputmode="numeric" maxlength="6" placeholder="Room code"><div><button id="host">Create room</button> <button id="join">Join room</button></div><label><input type="checkbox" id="fresh"> Room creator: start a new journey</label><div id="msg">Both players enter the same 6-digit code.</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="net.js">// parking area, garages, snowfall, window dirt and hand wiping
+box(26,.02,30,0x4a4c52,cx(0),.005,-6);for(let i=-5;i<=5;i++)box(.12,.02,5,0xffffff,cx(0)+i*2.3,.03,6);
+const GARAGES=[];for(let d=2700;d<END;d+=3600){GARAGES.push(d);box(5,4,8,0x2563c9,cx(d)-11,2,-d);box(14,.04,3,0x2563c9,cx(d),.035,-d)}
+$('garage').onclick=()=>act('garage');
+const snow=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(Array.from({length:2100},()=>Math.random()*30-15),3)),new THREE.PointsMaterial({color:0xffffff,size:.12}));scene.add(snow);
+const dc=$('dirt'),dg=dc.getContext('2d');dc.width=480;dc.height=270;let wiping=false,dirtT=0;
+$('wipe').onclick=()=>{wiping=!wiping;dc.style.pointerEvents=wiping?'auto':'none';$('wipe').classList.toggle('on',wiping)};
+dc.onpointermove=e=>{if(!wiping||!e.buttons)return;dg.globalCompositeOperation='destination-out';dg.beginPath();dg.arc(e.clientX/innerWidth*480,e.clientY/innerHeight*270,28,0,7);dg.fill();dg.globalCompositeOperation='source-over'};
+function weather(dt){const snowing=Math.floor(car.d/3000)%2===1;snow.visible=snowing;snow.position.set(car.x,12-(performance.now()/300)%12,-car.d);
+ if(running&&!car.out&&Math.abs(car.v)>3&&(dirtT+=dt)>(snowing?.5:2)){dirtT=0;dg.fillStyle=snowing?'rgba(255,255,255,.75)':'rgba(120,85,45,.6)';dg.beginPath();dg.arc(Math.random()*480,Math.random()*190,6+Math.random()*18,0,7);dg.fill()}}
+</script>
+<script>
+const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), END=40000;
+const cx=d=>18*Math.sin(d/140)+9*Math.sin(d/57);
+const inp={steer:0,clutch:0,brake:0,gas:0,gear:0,hand:1};
+const fresh=()=>({x:cx(0),d:0,h:0,v:0,fuel:100,gear:0,tyres:[0,0,0,0],taps:0,out:0,coop:0});
+const load=k=>{try{const s=JSON.parse(localStorage.getItem(k));return s&&{...fresh(),...s,v:0,out:0}}catch(e){return null}};
+let traffic=[], car=fresh(), role='solo', conn=null, running=false, note='', noteT=0, sendT=0, saveT=0;
+const tell=t=>{note=t;noteT=3};
+const renderer=new THREE.WebGLRenderer({antialias:true}); document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9cc4e4); scene.fog=new THREE.Fog(0x9cc4e4,60,320);
+const cam=new THREE.PerspectiveCamera(70,1,0.1,500); scene.add(cam,new THREE.HemisphereLight(0xffffff,0x556644,1.1));
+const mat=c=>new THREE.MeshLambertMaterial({color:c,side:2});
+const mesh=(g,c,x,y,z,p=scene)=>{const m=new THREE.Mesh(g,mat(c));m.position.set(x,y,z);p.add(m);return m};
+const box=(w,h,d,c,x,y,z,p)=>mesh(new THREE.BoxGeometry(w,h,d),c,x,y,z,p);
+function ribbon(a,ya,b,yb,c){const p=[],ix=[];for(let i=0,d=-20;d<=END+20;i++,d+=4){p.push(cx(d)+a,ya,-d,cx(d)+b,yb,-d);if(d+4<=END+20){const n=i*2;ix.push(n,n+1,n+2,n+1,n+3,n+2)}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();mesh(g,c,0,0,0)}
+box(900,1,END+600,0x5f8a48,0,-.6,-END/2); ribbon(-7,0,7,0,0x3b3d42); ribbon(-.12,.02,.12,.02,0xf2d04a);
+const posts=[],trees=[];for(const k of [-1,1]){ribbon(k*6.7,.6,k*6.7,1,0xc9ced6);for(let i=0;i<50;i++)posts.push([box(.15,1,.15,0x777d86,0,0,0),k,i]);for(let i=0;i<18;i++)trees.push([mesh(new THREE.ConeGeometry(2.5,8,7),0x2f6b3a,0,0,0),k,i])}
+function scenery(){const p=Math.floor(car.d/8),q=Math.floor(car.d/22);for(const [m,k,i] of posts){const d=(p+i-5)*8;m.position.set(cx(d)+k*6.75,.5,-d)}for(const [m,k,i] of trees){const n=q+i-3,d=n*22;m.position.set(cx(d)+k*(12+Math.abs(n*7%23)),4,-d)}}
+const HOLES=[];for(let d=600,i=0;d<END;d+=730,i++){const o=[-3,2,0,3.5,-2][i%5];HOLES.push([d,o]);box(1.6,.05,1.6,0x111111,cx(d)+o,.04,-d)}
+const PUMPS=[];for(let d=900;d<END;d+=1800)PUMPS.push(d);
+for(const d of PUMPS){box(1,3,2,0xd9342b,cx(d)+9,1.5,-d);box(8,.5,8,0xffffff,cx(d)+9,5,-d);box(14,.04,3,0x27ae60,cx(d),.03,-d)}
+for(let i=-3;i<=3;i++)box(.15,.04,6,0xffffff,cx(0)+i*2,.03,-2);
+// cockpit, seen from the middle of the car
+box(2.4,.35,.5,0x22242a,0,-.62,-1,cam); box(2.4,.08,.3,0x22242a,0,.62,-1,cam);
+for(const s of [-1,1])box(.08,1.4,.08,0x22242a,s*1.05,0,-1,cam).rotation.z=s*.25;
+const wheel=new THREE.Group();wheel.position.set(-.38,-.42,-.72);cam.add(wheel);mesh(new THREE.TorusGeometry(.22,.028,8,32),0x111114,0,0,0,wheel);box(.4,.04,.02,0x111114,0,0,0,wheel);
+const stick=new THREE.Group();stick.position.set(.35,-.55,-.7);cam.add(stick);box(.03,.22,.03,0x999999,0,.08,0,stick);mesh(new THREE.SphereGeometry(.045,10,8),0x111114,0,.2,0,stick);
+function resize(){renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();
+const vehicle=c=>{const g=new THREE.Group();box(1.8,.6,4,c,0,.75,0,g);box(1.6,.6,1.9,0x2b3a4a,0,1.3,.2,g);g.wheels=[[-1,-1.3],[1,-1.3],[-1,1.3],[1,1.3]].map(([x,z])=>{const w=mesh(new THREE.CylinderGeometry(.42,.42,.35,16),0x151515,x,.42,z,g);w.rotation.z=Math.PI/2;return w});scene.add(g);return g};
+const mine=vehicle(0xe0a526), others=Array.from({length:10},(_,i)=>vehicle([0xc0392b,0x2980b9,0xecf0f1,0x8e44ad][i%4]));
+function moveTraffic(dt){others.forEach((_,i)=>{let c=traffic[i];const way=i%2?-1:1;if(!c||c.d<car.d-60||c.d>car.d+450)c=traffic[i]={d:car.d+60+i*38+Math.random()*20,o:way*3.3,s:way*(9+Math.random()*6)};
+ c.d+=c.s*dt;if(Math.abs(c.d-car.d)<4&&Math.abs(car.x-cx(c.d)-c.o)<1.9){const ahead=c.d>car.d;if(Math.abs(car.v-c.s*Math.cos(car.h))>6)puncture(ahead?0:2,'Crash!');car.v*=-.2;c.d=car.d+(ahead?6:-6)}})}
+function puncture(base,why){const i=base+(Math.random()<.5?0:1);if(!car.tyres[i]){car.tyres[i]=1;tell(why+' '+(base?'Rear':'Front')+' tyre damaged')}}
+// repair: handbrake, open the door, tap the red tyre 12 times
+function act(a){if(role==='guest'){if(conn?.open)conn.send({type:'ohd',act:a});return}
+ if(a==='garage'){if(!GARAGES.some(d=>Math.abs(d-car.d)<15)||Math.abs(car.v)>.5)return tell('Stop at a blue garage');const cost=500*((car.engine||0)+1);car.tyres=[0,0,0,0];car.fuel=100;if((car.engine||0)<3&&(car.money||0)>=cost){car.money-=cost;car.engine=(car.engine||0)+1;tell('Repaired and engine upgraded')}else tell('Car repaired and refuelled');save(true);return}
+ if(a==='door'){if(car.out)car.out=0;else if(inp.hand&&Math.abs(car.v)<.2)car.out=1;else tell('Stop and pull the handbrake first');car.taps=0}
+ else if(car.out&&car.tyres[a]){if(++car.taps>=12){car.tyres[a]=0;car.taps=0;tell('Tyre repaired');save(true)}else tell('Repairing '+car.taps+' / 12')}}
+$('door').onclick=()=>act('door');
+const ray=new THREE.Raycaster();renderer.domElement.onpointerdown=e=>{if(!running||!car.out)return;ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);const h=ray.intersectObjects(mine.wheels)[0];if(h)act(mine.wheels.indexOf(h.object))};
+// controls
+const gearBtns=['R','N','1','2','3','4'].map((t,i)=>{const b=document.createElement('button');b.textContent=t;$('gears').append(b,' ');b.onclick=()=>{if(!inp.clutch&&role==='solo')return tell('Hold the clutch to change gear');inp.gear=i-1;push()};return b});
+for(const b of document.querySelectorAll('[data-hold]')){const k=b.dataset.hold,set=v=>{inp[k]=v;b.classList.toggle('on',!!v);push()};
+ b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);set(1)};b.onpointerup=b.onpointercancel=()=>set(0)}
+$('steer').oninput=e=>{inp.steer=+e.target.value;push()};$('steer').onpointerup=$('steer').onpointercancel=e=>{e.target.value=0;inp.steer=0;push()};
+$('hand').onclick=()=>{inp.hand^=1;push()};
+// guest sends only the right hand
+function push(){if(role==='guest'&&conn?.open)conn.send({type:'ohd',r:{gas:inp.gas,brake:inp.brake,gear:inp.gear,hand:inp.hand}})}
+function save(quiet){if(role==='guest')return tell('Player 1 saves the journey');try{localStorage.setItem(car.coop?'ohdCoop':'ohdSave',JSON.stringify(car));if(!quiet)tell('Journey saved')}catch(e){tell('Could not save on this phone')}}
+$('save').onclick=()=>save();$('exit').onclick=()=>{if(running&&role!=='guest')save(true);location.href='index.html'};
+addEventListener('pagehide',()=>{if(running&&role!=='guest')save(true)});
+function start(r){if(r==='solo'){conn?.close();conn=null}role=r;running=true;$('lobby').hidden=true;$('L').hidden=r==='guest';$('R').hidden=r==='host';$('save').hidden=r==='guest';
+ tell(r==='host'?'You have the left hand: steering and clutch':r==='guest'?'You have the right hand: gears, pedals and handbrake':'Release the handbrake, hold clutch, pick 1, then gas')}
+$('solo').onclick=()=>{car=fresh();traffic=[];inp.gear=0;inp.hand=1;start('solo')};
+$('cont').onclick=()=>{const s=load('ohdSave');if(!s||s.coop)return $('msg').textContent='No solo journey. To continue with your friend, use Create room.';car=s;traffic=[];inp.gear=s.gear;inp.hand=1;start('solo')};
+function online(r){const code=$('code').value;if(!/^\d{6}$/.test(code))return $('msg').textContent='Enter a 6-digit code.';$('msg').textContent='Waiting for your partner…';
+ try{Net.meta={};conn=Net.connect((location.protocol==='https:'?'wss://':'ws://')+location.host,code)}catch(e){return $('msg').textContent='Server not reachable.'}
+ conn.on('open',()=>{if(r==='host'){car=(!$('fresh').checked&&load('ohdCoop'))||fresh();car.coop=1;$('fresh').checked=false;traffic=[];Object.assign(inp,{gear:car.gear,hand:1,gas:0,brake:0,clutch:0,steer:0})}start(r)});
+ conn.on('data',d=>{if(d.type!=='ohd')return;if(role==='host'&&d.act!==undefined)act(d.act);if(role==='host'&&d.r)Object.assign(inp,d.r);if(role==='guest'&&d.car){car=d.car;traffic=d.traffic;inp.steer=d.steer;if(d.note)tell(d.note)}});
+ conn.on('error',e=>$('msg').textContent=e.message);
+ conn.on('close',()=>{if(!running)return;if(role==='host')save(true);running=false;$('lobby').hidden=false;$('msg').textContent='Partner left. The journey is paused until they join again.'})}
+$('host').onclick=()=>online('host');$('join').onclick=()=>online('guest');
+// driving
+const TOP=[-5,0,8,15,23,32],PULL=[3,0,6,4.5,3.3,2.4];
+function drive(dt){
+ if(car.out){car.v=0;return}
+ const t=car.tyres, front=t[0]||t[1], rear=t[2]||t[3], before=car.d;
+ if(inp.gear!==car.gear){if(inp.clutch)car.gear=inp.gear;else if(role==='host'&&noteT<=0)tell('Gear change waiting for the clutch')}
+ const g=car.gear+1;let v=car.v;
+ if(inp.gas&&!inp.clutch&&car.gear&&car.fuel>0){const t=TOP[g];v=car.gear<0?Math.max(t,v-PULL[g]*dt):v<t?Math.min(t,v+PULL[g]*(1+(car.engine||0)*.2)*(rear?.35:1)*(v<TOP[g-1]*.5&&car.gear>1?.35:1)*dt):v-3*dt;car.fuel=Math.max(0,car.fuel-dt*.35)}
+ const drag=.4+(inp.brake?12:0)+(inp.hand?9:0);v-=Math.sign(v)*Math.min(Math.abs(v),drag*dt);
+ car.h+=(inp.steer*(front?.55:1)+(t[1]-t[0])*.18)*v/(7+Math.abs(v)*.5)*dt*.7;car.x+=Math.sin(car.h)*v*dt;car.d=clamp(car.d+Math.cos(car.h)*v*dt,0,END);
+ const off=car.x-cx(car.d);if(Math.abs(off)>5.6){car.x=cx(car.d)+Math.sign(off)*5.6;const along=Math.atan((cx(car.d+1)-cx(car.d-1))/2);car.h+=(along-car.h)*Math.min(1,dt*5);v*=1-dt}
+ car.v=v;for(const [d,o] of HOLES)if(before<d&&car.d>=d&&Math.abs(car.x-cx(d)-o)<1.5&&v>9)puncture(Math.random()<.5?0:2,'Pothole!');
+ moveTraffic(dt);car.money=(car.money||0)+Math.max(0,car.d-before)*.2;if(Math.abs(v)<.5&&car.fuel<100&&PUMPS.some(p=>Math.abs(p-car.d)<12)){car.fuel=Math.min(100,car.fuel+25*dt);if(noteT<=0)tell('Refuelling')}
+ else if(car.fuel<=0&&noteT<=0){car.fuel=15;tell('Out of fuel: emergency can added 15%')}
+ if((saveT+=dt)>5){saveT=0;save(true)}}
+let last=performance.now();
+function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;noteT-=dt;
+ if(running&&role!=='guest'){drive(dt);if(role==='host'&&conn?.open&&(sendT+=dt)>.05){sendT=0;conn.send({type:'ohd',car,traffic,steer:inp.steer,note:noteT>0?note:''})}}
+ scenery();mine.position.set(car.x,0,-car.d);mine.rotation.y=-car.h;mine.visible=!!car.out;mine.wheels.forEach((w,i)=>{w.material.color.set(car.tyres[i]?0xd9261c:0x151515);w.scale.x=car.tyres[i]?.75:1});
+ others.forEach((g,i)=>{const c=traffic[i];g.visible=!!c;if(c){g.position.set(cx(c.d)+c.o,0,-c.d);g.rotation.y=c.s<0?Math.PI:0}});
+ for(const o of cam.children)o.visible=!car.out;$('door').textContent=car.out?'Get back in':'Open door';
+ if(car.out){const k=car.tyres.findIndex(x=>x),side=k>=0&&k%2===0?-1:1;cam.position.set(car.x+Math.cos(car.h)*5*side,2.2,-car.d+Math.sin(car.h)*5*side);cam.lookAt(car.x,.5,-car.d)}
+ else{cam.position.set(car.x,1.6,-car.d);cam.rotation.set(-.06,-car.h,0,'YXZ')}wheel.rotation.z=-inp.steer*2;stick.rotation.z=-car.gear*.12;
+ gearBtns.forEach((b,i)=>b.classList.toggle('on',i-1===inp.gear));$('hand').classList.toggle('on',!!inp.hand);
+ $('hud').textContent=Math.round(Math.abs(car.v)*3.6)+' km/h   Gear '+['R','N',1,2,3,4][car.gear+1]+'\nFuel '+Math.round(car.fuel)+'%   '+(car.d/1000).toFixed(2)+' / '+END/1000+' km   ₹'+Math.floor(car.money||0)+(car.tyres.some(x=>x)?'\nFlat tyre: stop, handbrake, open door, tap the red tyre':'')+(car.d>=END?'\nYou reached the end of the road!':'')+(noteT>0?'\n'+note:'');
+ weather(dt);renderer.render(scene,cam);requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+// parking area, garages, snowfall, window dirt and hand wiping
+box(26,.02,30,0x4a4c52,cx(0),.005,-6);for(let i=-5;i<=5;i++)box(.12,.02,5,0xffffff,cx(0)+i*2.3,.03,6);
+const GARAGES=[];for(let d=2700;d<END;d+=3600){GARAGES.push(d);box(5,4,8,0x2563c9,cx(d)-11,2,-d);box(14,.04,3,0x2563c9,cx(d),.035,-d)}
+$('garage').onclick=()=>act('garage');
+const snow=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(Array.from({length:2100},()=>Math.random()*30-15),3)),new THREE.PointsMaterial({color:0xffffff,size:.12}));scene.add(snow);
+const dc=$('dirt'),dg=dc.getContext('2d');dc.width=480;dc.height=270;let wiping=false,dirtT=0;
+$('wipe').onclick=()=>{wiping=!wiping;dc.style.pointerEvents=wiping?'auto':'none';$('wipe').classList.toggle('on',wiping)};
+dc.onpointermove=e=>{if(!wiping||!e.buttons)return;dg.globalCompositeOperation='destination-out';dg.beginPath();dg.arc(e.clientX/innerWidth*480,e.clientY/innerHeight*270,28,0,7);dg.fill();dg.globalCompositeOperation='source-over'};
+function weather(dt){const snowing=Math.floor(car.d/3000)%2===1;snow.visible=snowing;snow.position.set(car.x,12-(performance.now()/300)%12,-car.d);
+ if(running&&!car.out&&Math.abs(car.v)>3&&(dirtT+=dt)>(snowing?.5:2)){dirtT=0;dg.fillStyle=snowing?'rgba(255,255,255,.75)':'rgba(120,85,45,.6)';dg.beginPath();dg.arc(Math.random()*480,Math.random()*190,6+Math.random()*18,0,7);dg.fill()}}
+</script>

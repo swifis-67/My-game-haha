@@ -703,7 +703,7 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
     else s.air=(s.air||0)+h;
     const up=s.ay-lift, tilt=clamp(Math.atan(slope),-0.5,0.5); cars.tilt=(cars.tilt||0)+((s.air>0.2?0:tilt)-(cars.tilt||0))*Math.min(1,h*6); pos.y+=up; cars.cab.g.position.y+=up; cars.me.position.y=lift-2+up;
     const rx=Math.cos(cars.h)*1.2, rz=-Math.sin(cars.h)*1.2, bank=clamp(Math.atan((H(pos.x-rx,pos.z-rz)-H(pos.x+rx,pos.z+rz))/2.4),-0.4,0.4);
-    const c=cars.cab.g; pos.y+=s.y; c.position.y+=s.y; c.rotation.order='YXZ'; c.rotation.x=s.p*0.6+cars.tilt; c.rotation.z=s.r*0.6+bank*0.6;
+    const c=cars.cab.g; pos.y+=s.y; c.position.y+=s.y; c.rotation.order='YXZ'; c.rotation.x=s.p*0.25+cars.tilt; c.rotation.z=s.r*0.2+bank*0.6;
     cars.me.position.y+=s.y*0.6; cars.me.rotation.z=s.r+bank; }
 
   // ---------- real-size car models: length, roof height, body and cabin side profile ----------
@@ -749,7 +749,7 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
       if(!n) [-11,11].forEach((x,k)=>{ for(const z of [0,7]){ const m=model((k*2+z)%6,CATALOG[k*40+z*3].col); m.position.set(p.x+x,y+0.15,p.z+z); group.add(m); } }); }); }
   let panel, shut=false, saveT=0, gl, stage, car3d, spin;
   const shutMenu=()=>{ cancelAnimationFrame(spin); panel?.remove(); panel=null; };
-  function preview(id){ try{ if(!gl){ gl=new THREE.WebGLRenderer({antialias:true,alpha:true}); gl.setSize(320,180,false); gl.domElement.style.cssText='width:100%;max-width:420px';
+  function preview(id){ try{ if(!gl){ gl=new THREE.WebGLRenderer({antialias:true,alpha:true}); gl.setSize(320,180,false); gl.domElement.style.cssText='width:100%;max-width:420px;height:min(34vh,220px);object-fit:contain';
         stage=new THREE.Scene(); const sun=new THREE.DirectionalLight(0xffffff,1.6); sun.position.set(3,6,4); stage.add(sun,new THREE.HemisphereLight(0xffffff,0x445066,1.4)); }
       if(car3d) stage.remove(car3d); const c=CATALOG[id]; car3d=model(c.t,c.col); stage.add(car3d);
       const eye=new THREE.PerspectiveCamera(35,16/9,0.1,50); eye.position.set(0,2.6,8); eye.lookAt(0,0.7,0);
@@ -762,13 +762,16 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
     const btn=(box,text,fn,bg='#2c3650')=>{ const b=document.createElement('button'); b.textContent=text; b.style.cssText='margin:3px;padding:9px 12px;border:0;border-radius:8px;color:#fff;background:'+bg; b.onclick=fn; box.append(b); };
     const top=add('<b>'+(n?'Your garage':'Car dealer')+'</b> &nbsp;$'+save.tag.money+' '); btn(top,'Close',shutMenu);
     const tabs=add(''); for(const [label,key] of [['All',''],['Fastest','speed'],['Best off-road','off']]) btn(tabs,label,()=>menu(n,key?-1:id,key),key===sort?'#2f8f55':undefined);
-    const show=add(''); show.style.touchAction='none'; show.append(preview(id));
+    const row=add(''); row.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px';
+    const show=document.createElement('div'); show.style.cssText='flex:1;max-width:420px;touch-action:none'; show.append(preview(id));
     const step=d=>menu(n,list[(k+d+list.length)%list.length],sort); let x0;
     show.onpointerdown=e=>{ x0=e.clientX; show.setPointerCapture(e.pointerId); }; show.onpointerup=e=>{ if(Math.abs(e.clientX-x0)>40) step(e.clientX<x0?1:-1); };
-    const nav=add(''); btn(nav,'◀',()=>step(-1)); nav.append(' '+c.name+' ('+(k+1)+'/'+list.length+') '); btn(nav,'▶',()=>step(1));
+    btn(row,'◀',()=>step(-1)); row.append(show); btn(row,'▶',()=>step(1));
+    for(const b of row.querySelectorAll('button')) b.style.cssText+=';min-width:52px;min-height:52px;font-size:22px';
+    add('<b>'+c.name+'</b> ('+(k+1)+'/'+list.length+')');
     const bar=(l,v,max)=>'<div style="display:flex;gap:8px;max-width:340px;margin:4px auto"><span style="width:80px;text-align:left">'+l+'</span><progress style="flex:1" max="'+max+'" value="'+v+'"></progress></div>';
-    add(bar('Speed',s.speed,92)+bar('Pickup',s.accel,12)+bar('Off-road',s.off,13)+bar('Drift',s.drift,10)+Math.round(s.speed*3.6)+' km/h top speed');
-    const act=add(''), spend=(cost,fn)=>()=>{ if(save.tag.money<cost) return say('You need $'+cost+'. Race, drift or jump to earn it.'); save.tag.money-=cost; store(); fn(); keep(); menu(n,id,sort); };
+    add(bar('Speed',s.speed,92)+bar('Off-road',s.off,13)+bar('Racing',s.speed/92*50+s.accel/12*30+s.drift*2,100)+Math.round(s.speed*3.6)+' km/h top speed');
+    const act=add(''); act.style.cssText='position:sticky;bottom:0;background:#121722;padding:4px'; const spend=(cost,fn)=>()=>{ if(save.tag.money<cost) return say('You need $'+cost+'. Race, drift or jump to earn it.'); save.tag.money-=cost; store(); fn(); keep(); menu(n,id,sort); };
     if(!u) btn(act,'Buy for $'+s.price,spend(s.price,()=>{ own[id]={}; useCar(id); persist(); }),'#2f8f55');
     else if(id!==carId) btn(act,'Drive this car',()=>{ useCar(id); persist(); menu(n,id,sort); },'#2f8f55');
     else act.append('You are driving this car');

@@ -3887,7 +3887,7 @@ const cars = {sport:true,drive:true,scene:null,solids:[],ladders:[],pick:0,paint
   },
   update(dt){
     const c = this.controls(dt), r = this.race, spec = CC_TYPES[this.pick];
-    this.steer = ease(this.steer,c.steer,dt,c.steer?6:8);
+    this.steer = ease(this.steer,c.steer,dt,c.steer?10:12);
     if(mocap.jump) this.nitro();
     this.boost -= dt; this.boostWait -= dt;
     const onRoad = this.line.some(p=>Math.abs(p.x-pos.x)<15 && Math.abs(p.z-pos.z)<15) || this.extra.some(p=>Math.abs(p.x-pos.x)<9 && Math.abs(p.z-pos.z)<9);
@@ -3921,16 +3921,15 @@ const cars = {sport:true,drive:true,scene:null,solids:[],ladders:[],pick:0,paint
     if(this.handbrake) v -= Math.sign(v)*Math.min(Math.abs(v),7*dt);
     // turning: needs speed to turn, and turns less sharply when very fast
     // tyre model: the car only slides when the rear tyres lose grip, and it goes where you steer it
-    const st = this.steer, flick = Math.min(0.35,Math.abs(st-(this.ps??st))/Math.max(dt,0.001)*0.09); this.ps = st;
-    this.load = Math.max((this.load||0)-dt*0.6,flick);
-    const mu = 30*(0.35+0.65*(this.slip??1)), lock = 0.55/(1+Math.abs(v)/32);
+    const st = this.steer;
+    const mu = 44*(0.35+0.65*(this.slip??1)), lock = 0.55/(1+Math.abs(v)/55);
     const sliding = Math.abs(Math.atan2(vl,Math.max(6,Math.abs(v))))>0.22;
-    let rear = 1.08-(v>12?this.load:0);                       // weight shift from a quick flick
+    let rear = 1.08;
     if(gas>0 && sliding) rear *= 0.8;                        // throttle keeps the wheels spinning
     else if(gas>0 && this.gear<3 && Math.abs(st)>0.8) rear *= 0.82;
     if(this.handbrake) rear *= 0.35;
     // rubber loses grip at once but takes a moment to bite again, so a drift does not snap straight
-    this.grip = rear<(this.grip??1.08) ? rear : Math.min(rear,(this.grip??1.08)+dt*1.2); rear = this.grip;
+    this.grip = rear<(this.grip??1.08) ? rear : Math.min(rear,(this.grip??1.08)+dt*3); rear = this.grip;
     // like a real car, the front wheels swing toward where the car is sliding (self countersteer)
     const caster = sliding && v>6 ? clamp(Math.atan2(vl+1.3*(this.wz||0),v)*0.6,-0.4,0.4) : 0, d = st*lock+caster;
     let w = this.wz||0;                                       // turn rate, + is to the right
@@ -6993,3 +6992,6 @@ window.uhPad = { cars, walk:stickSet, look(dx,dy){ yaw -= dx; pitch = clamp(pitc
 <script src="gamepad.js"></script>
 </body>
 </html>
+<script>(()=>{ const box=document.getElementById('modeButtons'); if(!box) return; const b=document.createElement('button'); b.textContent='ONE HAND DRIVE'; b.onclick=()=>location.href='onehand.html'; box.append(b); })();</script>
+<script>(()=>{ const box=document.getElementById('modeButtons'); if(!box) return; const b=document.createElement('button'); b.textContent='BIKE TRIP'; b.onclick=()=>location.href='biketrip.html'; box.append(b); })();</script>
+<script>(()=>{ const box=document.getElementById('modeButtons'); if(!box) return; const b=document.createElement('button'); b.textContent='DUSTY ROAD'; b.onclick=()=>location.href='dustyroad.html'; box.append(b); })();</script>

@@ -1,0 +1,91 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Dusty Road Survival</title>
+<style>body{margin:0;overflow:hidden;font:700 14px sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}canvas{display:block}button,input{min-height:46px;min-width:46px;border:2px solid #fff;border-radius:12px;background:#3a2a1add;color:#fff;font-weight:700;font-size:15px}
+#hud{position:fixed;left:8px;top:8px;white-space:pre-line;text-shadow:0 1px 3px #000;pointer-events:none}#top{position:fixed;right:8px;top:8px;display:flex;gap:4px}#pad{position:fixed;left:8px;bottom:8px;display:grid;grid-template-columns:repeat(3,56px);gap:4px}#use{position:fixed;right:12px;bottom:16px;min-width:170px;min-height:68px}
+#lobby{position:fixed;inset:0;background:#2b1e10f5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:2}[hidden]{display:none!important}</style>
+<div id="hud"></div><div id="top"></div><div id="pad"><span></span><button data-k="up">▲</button><span></span><button data-k="left">◀</button><button data-k="down">▼</button><button data-k="right">▶</button></div><button id="use">Use</button>
+<div id="lobby"><h2>Dusty Road Survival</h2><input id="code" inputmode="numeric" maxlength="6" placeholder="Room code"><button id="new">New journey</button><button id="cont">Continue saved journey</button><div id="msg">Leave the code empty to play alone.</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=n=>{const x=Math.sin(n*127.1)*43758.5;return x-Math.floor(x)},END=20000;
+const NEED={Wheel:4,Door:2,Roof:1,Bumper:1,Trunk:1,Engine:1},NAMES=Object.keys(NEED);
+const fresh=()=>({taken:{},stock:{},fit:{},fuel:0,car:{x:6,d:8,h:0},driver:0,me:{x:-14,d:0,food:90,water:90,health:100,bag:{Food:2,Water:2}}});
+let st=fresh(),ws,myId=1,peers={},running=false,yaw=0,pitch=0,v=0,note='',noteT=0,sendT=0,saveT=0,torchOn=false,keys={};
+const tell=t=>{note=t;noteT=3};
+const renderer=new THREE.WebGLRenderer({antialias:true});document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(72,1,.1,600),sky=new THREE.Color();scene.background=sky;scene.fog=new THREE.Fog(0xe8c690,60,360);
+const sun=new THREE.HemisphereLight(0xfff2d0,0x8a6a40,1),torch=new THREE.PointLight(0xfff0c0,0,30);scene.add(sun,torch,cam);
+const mesh=(g,c,x,y,z,p=scene)=>{const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c,side:2,flatShading:true}));m.position.set(x,y,z);p.add(m);return m};
+const box=(w,h,d,c,x,y,z,p)=>mesh(new THREE.BoxGeometry(w,h,d),c,x,y,z,p);
+box(1200,1,END+800,0xcfa566,0,-.55,-END/2);box(11,.06,END+200,0x4a443d,0,0,-END/2);
+// mountains: uneven ridgelines along splines on both sides
+for(const side of [-1,1]){const pts=[];for(let d=-400,i=0;d<=END+400;d+=260,i++)pts.push(new THREE.Vector3(side*(110+rnd(i*side+7)*70),15+rnd(i*3+side)*65,-d));
+ const line=new THREE.CatmullRomCurve3(pts).getPoints(pts.length*8),p=[],ix=[];
+ line.forEach((q,i)=>{p.push(q.x-side*55,0,q.z, q.x,q.y+rnd(i+side*9)*12,q.z, q.x+side*70,0,q.z);if(i<line.length-1){const k=i*3;for(const j of [0,1])ix.push(k+j,k+j+1,k+j+3,k+j+1,k+j+4,k+j+3)}});
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();mesh(g,0xa8703f,0,0,0)}
+function house(x,d,c,w){const g=new THREE.Group();g.position.set(x,0,-d);scene.add(g);box(w,.1,8,0x6b5640,0,.05,0,g);box(w,3,.3,c,0,1.5,-4,g);box(w,3,.3,c,0,1.5,4,g);box(.3,3,8,c,Math.sign(x)*w/2,1.5,0,g);box(w+1,.3,9,0x7a4a30,0,3.15,0,g)}
+// the starting house, then buildings and wrecks with loot
+const loot=[],wrecks=[];
+const item=(id,type,x,d)=>{const c={Food:0x8a9a3a,Water:0x3498db,Fuel:0xc0392b,Wheel:0x151515,Engine:0x666a70}[type]||0xd9822b;loot.push({id,type,x,d,m:box(.6,type==='Wheel'?.8:.5,.6,c,x,.5,-d)})};
+house(-13,0,0xc9b08a,9);item('s1','Food',-15,2);item('s2','Water',-15,-2);
+const EARLY=['Wheel','Wheel','Wheel','Wheel','Engine','Fuel','Door','Roof','Door','Bumper','Trunk','Fuel'];
+for(let i=0;i<99;i++){const d=60+i*200,x=(i%2?1:-1)*14,market=i%3===2;house(x,d,market?0x8fb0a0:0xb59a7a,market?12:9);
+ item(i+'a',EARLY[i*2]||NAMES[Math.floor(rnd(i)*6)],x,d-2);item(i+'b',EARLY[i*2+1]||['Food','Water','Fuel'][Math.floor(rnd(i+50)*3)],x,d+2);
+ if(i%2){const wd=d+100,rare=rnd(i+200),w={id:'w'+i,x:-8,d:wd,parts:rare>.85?4:rare>.5?2:1,fuel:rare>.85?40:rare>.5?20:8,rank:rare>.85?'Rare truck':rare>.5?'Used car':'Rusty wreck'};wrecks.push(w);
+  box(2,.9,w.rank==='Rare truck'?6:4,rare>.85?0x2e6da4:rare>.5?0x8a8f96:0x7a4020,-8,.8,-wd);box(1.8,.8,1.8,0x3a3f46,-8,1.6,-wd)}}
+// the team's car: parts appear as they are fitted
+const carG=new THREE.Group();scene.add(carG);box(2,.5,4.2,0x8a4b25,0,.7,0,carG);box(.1,.8,.1,0x333333,-.9,1.4,-.7,carG);box(.1,.8,.1,0x333333,.9,1.4,-.7,carG);box(1.8,.25,.4,0x222222,0,1.05,-.9,carG);
+const PART={Wheel:[[-1.1,-1.4],[1.1,-1.4],[-1.1,1.4],[1.1,1.4]].map(([x,z])=>box(.35,.85,.85,0x111111,x,.45,z,carG)),Door:[-1,1].map(s=>box(.1,.7,1.4,0x9a5a30,s,1.2,.1,carG)),Roof:[box(2,.1,2.2,0x9a5a30,0,1.85,.3,carG)],Bumper:[box(2.2,.25,.2,0xbbbbbb,0,.6,-2.2,carG)],Trunk:[box(1.9,.5,.9,0x9a5a30,0,1.2,1.65,carG)],Engine:[box(1,.4,.9,0x666a70,0,1.1,-1.55,carG)]};
+const traffic=Array.from({length:8},(_,i)=>box(2,1.4,4.5,[0x7f8c8d,0xa93226,0x1f618d][i%3],0,1,0));
+const save=q=>{try{localStorage.setItem('dustSave',JSON.stringify(st));if(!q)tell('Journey saved')}catch(e){tell('Could not save')}};
+const send=o=>ws?.readyState===1&&ws.send(JSON.stringify({k:'dub',...o}));
+// every shared change goes through apply(), on this phone and on friends' phones
+function apply(e){const [t,a,b]=e;if(t==='take'){if(!st.taken[a]){st.taken[a]=1;st.stock[b]=(st.stock[b]||0)+1}}
+ if(t==='fit'&&st.stock[a]>0){st.stock[a]--;if(a==='Fuel')st.fuel=Math.min(100,st.fuel+35);else st.fit[a]=(st.fit[a]||0)+1}
+ if(t==='strip'){const n=st.taken[a]||0,w=wrecks.find(x=>x.id===a);if(n<w.parts){const k=NAMES[Math.floor(rnd(+a.slice(1)*9+n)*6)];st.stock[k]=(st.stock[k]||0)+1}else if(n===w.parts)st.fuel=Math.min(100,st.fuel+w.fuel);st.taken[a]=n+1}
+ if(t==='driver')st.driver=a}
+const act=(...e)=>{apply(e);send({t:'ev',e})};
+function connect(code){if(!code)return;ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+ ws.onopen=()=>ws.send(JSON.stringify({k:'dub',t:'join',code,name:'Survivor'}));ws.onerror=()=>tell('Server not reachable: playing alone');
+ ws.onmessage=ev=>{const m=JSON.parse(ev.data);if(m.t==='welcome')myId=m.id;
+  if(m.t==='roster'){const ids=m.list.map(p=>p.id);if(ids.indexOf(myId)>=5){tell('Room is full (5)');return ws.close()}
+   for(const id in peers)if(!ids.includes(+id)){scene.remove(peers[id].m);delete peers[id]}if(st.driver&&!ids.includes(st.driver))st.driver=0;
+   if(ids[0]===myId&&ids.length>1){const {me,...world}=st;send({t:'world',world})}}
+  if(m.t==='world')Object.assign(st,m.world);if(m.t==='ev')apply(m.e);
+  if(m.t==='pos'){const p=peers[m.from]||=({m:box(.7,1.7,.4,0x2c6e8f,0,.85,0)});p.m.position.set(m.x,.85,-m.d);p.m.visible=st.driver!==m.from;if(st.driver===m.from)st.car=m.car}}}
+const near=(o,r=3.5)=>Math.hypot(o.x-st.me.x,o.d-st.me.d)<r;
+function target(){if(st.driver===myId)return ['Get out',()=>{act('driver',0);st.me.x=st.car.x-2.5;st.me.d=st.car.d;v=0}];
+ const l=loot.find(o=>!st.taken[o.id]&&near(o));if(l)return ['Take '+l.type,()=>act('take',l.id,l.type)];
+ const w=wrecks.find(o=>(st.taken[o.id]||0)<=o.parts&&near(o,4.5));if(w)return [(st.taken[w.id]||0)<w.parts?'Strip '+w.rank:'Siphon fuel',()=>act('strip',w.id)];
+ if(near(st.car,4.5)){const part=NAMES.find(k=>st.stock[k]>0&&(st.fit[k]||0)<NEED[k]);if(part)return ['Fit '+part,()=>act('fit',part)];
+  if(st.stock.Fuel>0&&st.fuel<70)return ['Pour fuel',()=>act('fit','Fuel')];
+  if((st.fit.Wheel||0)<4||!st.fit.Engine)return ['Needs 4 wheels + engine',()=>{}];
+  return st.driver?['Ride along',()=>{st.me.riding=1}]:['Drive',()=>{act('driver',myId);yaw=-st.car.h}]}
+ return ['Use',()=>tell('Walk up to something')]}
+$('use').onclick=()=>{if(st.me.riding){st.me.riding=0;st.me.x=st.car.x-2.5;st.me.d=st.car.d}else target()[1]()};
+const use=(k,f)=>()=>{const m=st.me;if(!(m.bag[k]>0)&&!(st.stock[k]>0))return tell('No '+k+' left');if(m.bag[k]>0)m.bag[k]--;else st.stock[k]--;f(m)};
+for(const [label,fn] of [['Eat',use('Food',m=>m.food=Math.min(100,m.food+35))],['Drink',use('Water',m=>m.water=Math.min(100,m.water+35))],['Torch',()=>torchOn=!torchOn],['Save',()=>save()],['Exit',()=>{save(true);location.href='index.html'}]]){const b=document.createElement('button');b.textContent=label;b.onclick=fn;$('top').append(b)}
+for(const b of document.querySelectorAll('[data-k]')){b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[b.dataset.k]=1};b.onpointerup=b.onpointercancel=()=>keys[b.dataset.k]=0}
+let drag;const el=renderer.domElement;el.onpointerdown=e=>{drag=e;el.setPointerCapture(e.pointerId)};el.onpointerup=()=>drag=null;el.onpointermove=e=>{if(!drag)return;yaw-=(e.clientX-drag.clientX)*.005;pitch=clamp(pitch-(e.clientY-drag.clientY)*.004,-1,1);drag=e};
+function start(s){st=s;st.driver=0;st.me.riding=0;running=true;$('lobby').hidden=true;connect($('code').value.length===6?$('code').value:'');tell('Search buildings for wheels and an engine. Drag to look.')}
+$('new').onclick=()=>start(fresh());$('cont').onclick=()=>{let s;try{s=JSON.parse(localStorage.getItem('dustSave'))}catch(e){}if(s)start(s);else $('msg').textContent='No saved journey yet.'};
+addEventListener('pagehide',()=>running&&save(true));
+let last=performance.now();
+function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/1000);last=t;noteT-=dt;if(!running)return;
+ const m=st.me,c=st.car,f=(keys.up||0)-(keys.down||0),s=(keys.right||0)-(keys.left||0);
+ if(st.driver===myId){v=clamp(v+(st.fuel>0?f:0)*8*dt-v*.25*dt,-6,28);if(!f&&Math.abs(v)<1)v=0;c.h+=s*clamp(v/8,-1,1)*1.3/(1+Math.abs(v)/40)*dt;c.x=clamp(c.x+Math.sin(c.h)*v*dt,-40,40);c.d=clamp(c.d+Math.cos(c.h)*v*dt,0,END);st.fuel=Math.max(0,st.fuel-Math.abs(v)*dt*.04);m.x=c.x;m.d=c.d;yaw+=(-c.h-yaw)*Math.min(1,dt*4)}
+ else if(m.riding){m.x=c.x;m.d=c.d;if(!st.driver)m.riding=0}
+ else{m.x=clamp(m.x+(-Math.sin(yaw)*f+Math.cos(yaw)*s)*5*dt,-45,45);m.d=clamp(m.d+(Math.cos(yaw)*f+Math.sin(yaw)*s)*5*dt,-15,END)}
+ traffic.forEach((g,i)=>{const way=i%2?1:-1,d=((i*END/8+way*11*Date.now()/1000)%END+END)%END;g.position.set(way*2.8,1,-d);
+  if(st.driver===myId&&Math.abs(d-c.d)<4&&Math.abs(c.x-way*2.8)<2){v=0;c.x=way*-2.8;if(st.fit.Wheel){st.fit.Wheel--;send({t:'world',world:{fit:st.fit}})}tell('Crash! A wheel came off')}});
+ m.food=Math.max(0,m.food-dt*.15);m.water=Math.max(0,m.water-dt*.22);if(!m.food||!m.water)m.health-=dt;
+ if(m.health<=0){Object.assign(m,{x:-14,d:0,health:100,food:60,water:60});if(st.driver===myId)act('driver',0);tell('You collapsed and woke up at home')}
+ carG.position.set(c.x,0,-c.d);carG.rotation.y=-c.h;for(const k in PART)PART[k].forEach((p,i)=>p.visible=i<(st.fit[k]||0));
+ for(const l of loot)l.m.visible=!st.taken[l.id];
+ const day=clamp(Math.sin((Date.now()/1000%600)/600*6.28)+.7,.1,1);sky.setRGB(.85*day,.7*day,.5*day);scene.fog.color.copy(sky);sun.intensity=.15+day;
+ const inCar=st.driver===myId||m.riding;cam.position.set(m.x,inCar?1.75:1.7,-m.d);cam.rotation.set(pitch,yaw,0,'YXZ');torch.position.copy(cam.position);torch.intensity=torchOn?1.6:0;
+ if((sendT+=dt)>.08){sendT=0;send({t:'pos',x:m.x,d:m.d,car:c})}if((saveT+=dt)>5){saveT=0;save(true)}
+ $('use').textContent=m.riding?'Get out':target()[0];
+ $('hud').textContent=`Food ${m.food|0}  Water ${m.water|0}  Health ${m.health|0}\nCar fuel ${st.fuel|0}%  ${(c.d/1000).toFixed(2)}/${END/1000} km\nParts: ${NAMES.filter(k=>st.stock[k]).map(k=>k+' ×'+st.stock[k]).join(', ')||'none'}${st.stock.Fuel?'  Fuel cans ×'+st.stock.Fuel:''}${noteT>0?'\n'+note:''}`;
+ renderer.render(scene,cam)}
+function resize(){renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();requestAnimationFrame(frame);
+</script>

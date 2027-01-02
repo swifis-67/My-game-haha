@@ -1,0 +1,102 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Bike Trip</title>
+<style>body{margin:0;overflow:hidden;font:700 14px sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}canvas{display:block}
+button,select,input{min-height:44px;border:2px solid #fff;border-radius:12px;background:#1d2344dd;color:#fff;font-weight:700;font-size:15px;padding:4px 10px}button.on{background:#27ae60}
+#hud{position:fixed;left:8px;top:8px;white-space:pre-line;text-shadow:0 1px 3px #000}#top{position:fixed;right:8px;top:8px;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:55vw}
+#ride{position:fixed;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));display:flex;justify-content:space-between}#ride button{min-width:70px;min-height:64px}
+.screen{position:fixed;inset:0;background:#131c30f5;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:8px;z-index:2;touch-action:pan-y;padding:10px}[hidden]{display:none!important}</style>
+<div id="hud"></div><div id="top"></div><div id="ride"><span><button id="left">◀</button> <button id="right">▶</button></span><span><button id="brake">Brake</button> <button id="gas">Gas</button></span></div>
+<div class="screen" id="lobby"><h2>Bike Trip</h2><select id="dest"></select><input id="code" inputmode="numeric" maxlength="6" placeholder="Room code (friends)"><button id="new">Pack for a new trip</button><button id="cont">Continue saved journey</button><div id="msg">Leave the code empty to ride alone.</div></div>
+<div class="screen" id="house" hidden><h2>Your house: pack your bag</h2><div id="items"></div><div id="bag"></div><button id="go">Start riding</button></div>
+<div class="screen" id="map" hidden><canvas id="mc" width="320" height="220"></canvas><div id="inv"></div><button id="close">Close map</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const DEST={Mussoorie:{len:15000,bend:22,hill:14,ground:0x3f7d46,peak:0x35603b},Kashmir:{len:25000,bend:16,hill:10,ground:0x6a9a4b,peak:0x8fa3ad},Ladakh:{len:35000,bend:28,hill:18,ground:0xa98c66,peak:0xe8eef2}};
+for(const n in DEST)$('dest').add(new Option(n+' · '+DEST[n].len/1000+' km',n));
+const ITEMS={jacket:['Warm jacket',2,1],rain:['Raincoat',1,1],tent:['Tent',3,1],food:['Food',1,5],water:['Water',1,5],kit:['Repair kit',2,2]};
+let st, D, keys={}, ws, peers={}, myId=0, running=false, third=false, note='', noteT=0, steer=0, sendT=0, saveT=0;
+const tell=t=>{note=t;noteT=3};
+const fresh=dest=>({dest,d:0,x:0,h:0,v:0,fuel:100,food:80,water:80,health:100,money:1500,paid:0,off:0,bag:{}});
+const cx=d=>D.bend*Math.sin(d/90)+D.bend*.5*Math.sin(d/37), cy=d=>D.hill*(1-Math.cos(d/260));
+const renderer=new THREE.WebGLRenderer({antialias:true});document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(72,1,.1,600),sky=new THREE.Color(),sun=new THREE.HemisphereLight(0xffffff,0x554433,1),lamp=new THREE.PointLight(0xfff0c0,0,40);
+scene.background=sky;scene.fog=new THREE.Fog(0x99bbdd,50,330);scene.add(sun,lamp);
+const mesh=(g,c,x,y,z,p=scene)=>{const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c,side:2}));m.position.set(x,y,z);p.add(m);return m};
+const box=(w,h,d,c,x,y,z,p)=>mesh(new THREE.BoxGeometry(w,h,d),c,x,y,z,p);
+function bike(color){const g=new THREE.Group();for(const z of [-.75,.75]){const w=mesh(new THREE.TorusGeometry(.33,.09,8,18),0x111111,0,.4,z,g);w.rotation.y=Math.PI/2}
+ box(.3,.35,1.2,color,0,.65,0,g);box(.7,.06,.06,0x222222,0,1.05,-.6,g);box(.4,.65,.3,0x2c3e50,0,1.25,.2,g);mesh(new THREE.SphereGeometry(.2,12,10),color,0,1.75,.1,g);scene.add(g);return g}
+const me=bike(0xd35400), bars=new THREE.Group();scene.add(cam);cam.add(bars);box(.75,.035,.035,0x222222,0,-.34,-.75,bars);box(.24,.1,.16,0xd35400,0,-.4,-.75,bars);for(const s of [-1,1])box(.13,.06,.06,0x111111,s*.36,-.34,-.75,bars);
+const car=c=>{const g=new THREE.Group();box(1.8,.8,3.8,c,0,.8,0,g);box(1.6,.7,2,0x2b3a4a,0,1.5,0,g);scene.add(g);return g};
+const traffic=Array.from({length:24},(_,i)=>car([0xc0392b,0x2980b9,0xf1c40f,0xecf0f1][i%4]));
+const rain=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(Array.from({length:1800},(_,i)=>Math.random()*(i%3===1?15:40)-(i%3===1?0:20)),3)),new THREE.PointsMaterial({color:0xbcd8ff,size:.08}));scene.add(rain);
+let world, peaks=[], rails=[];
+const every=(gap,fn)=>{for(let d=gap;d<D.len;d+=gap)fn(d)};
+function build(){if(world)scene.remove(world);world=new THREE.Group();scene.add(world);
+ const strip=(a,ay,b,by,c)=>{const p=[],ix=[];let n=0;for(let d=-20;d<=D.len+20;d+=4,n++){p.push(cx(d)+a,cy(d)+ay,-d,cx(d)+b,cy(d)+by,-d);if(d+4<=D.len+20){const k=n*2;ix.push(k,k+1,k+2,k+1,k+3,k+2)}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();mesh(g,c,0,0,0,world)};
+ strip(-5,0,5,0,0x3a3c40);strip(-.1,.03,.1,.03,0xf2d04a);strip(-30,14,-5,0,D.ground);strip(5,0,22,-18,D.ground);
+ every(5000,d=>{box(3,3,3,0x2e7d32,cx(d)-8,cy(d)+1.5,-d,world);box(10,.3,.4,0xe53935,cx(d),cy(d)+2.4,-d,world)});
+ every(6000,d=>{box(1.2,2.5,2,0xd9342b,cx(d-2500)+7,cy(d-2500)+1,-(d-2500),world);box(6,.4,6,0xffffff,cx(d-2500)+7,cy(d-2500)+4,-(d-2500),world)});
+ peaks.forEach(m=>scene.remove(m));rails.forEach(m=>scene.remove(m));
+ peaks=Array.from({length:24},()=>mesh(new THREE.ConeGeometry(45,90,6),D.peak,0,0,0));rails=Array.from({length:60},()=>box(.3,.8,.3,0xffffff,0,0,0))}
+const pumpAt=d=>(d+2500)%6000<25||(d+2500)%6000>5975;
+// room: reuses the server's group relay (up to 5 riders)
+function connect(code){ws?.close();peers={};if(!code)return;ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+ ws.onopen=()=>ws.send(JSON.stringify({k:'dub',t:'join',code,name:'Rider'}));ws.onerror=()=>tell('Server not reachable: riding alone');
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==='welcome')myId=m.id;
+  if(m.t==='roster'){if(m.list.findIndex(p=>p.id===myId)>=5){tell('Room has 5 riders already');ws.close()}for(const id in peers)if(!m.list.some(p=>p.id==id)){scene.remove(peers[id].g);delete peers[id]}}
+  if(m.t==='bike'){const p=peers[m.from]||=({g:bike(0x8e44ad)});Object.assign(p,m)}}}
+const save=q=>{try{localStorage.setItem('bikeSave',JSON.stringify(st));if(!q)tell('Journey saved')}catch(e){tell('Could not save')}};
+function start(){D=DEST[st.dest];build();connect($('code').value.length===6?$('code').value:'');running=true;for(const s of ['lobby','house','map'])$(s).hidden=true;tell('Reach '+st.dest+'. Stop at tolls and petrol pumps.')}
+function pack(){const used=Object.entries(st.bag).reduce((a,[k,n])=>a+ITEMS[k][1]*n,0);$('bag').textContent='Bag weight '+used+' / 14';$('items').replaceChildren(...Object.entries(ITEMS).map(([k,[name,w,max]])=>{const b=document.createElement('button'),n=st.bag[k]||0;b.textContent=name+' '+n+'/'+max;b.className=n?'on':'';b.style.margin='3px';
+ b.onclick=()=>{st.bag[k]=n<max&&used+w<=14?n+1:0;pack()};return b}))}
+$('new').onclick=()=>{st=fresh($('dest').value);$('lobby').hidden=true;$('house').hidden=false;pack()};$('go').onclick=start;
+$('cont').onclick=()=>{try{st=JSON.parse(localStorage.getItem('bikeSave'))}catch(e){}if(!st)return $('msg').textContent='No saved journey yet.';st.v=0;start()};
+const use=(k,f)=>()=>{if(!st.bag[k])return tell('No '+ITEMS[k][0]+' left');st.bag[k]--;f()};
+const stopped=()=>Math.abs(st.v)<.3;
+for(const [label,fn] of [
+ ['View',()=>third=!third],['Map',()=>{$('map').hidden=false;drawMap()}],['Eat',use('food',()=>st.food=Math.min(100,st.food+35))],['Drink',use('water',()=>st.water=Math.min(100,st.water+35))],
+ ['Camp',()=>{if(!stopped()||!st.bag.tent)return tell('Stop first, and you need a tent');st.off+=(31-hour())%24;st.health=100;st.food-=10;save(true);tell('You camped until 7 in the morning')}],
+ ['Pay toll',()=>{const n=st.paid+1;if(Math.abs(n*5000-st.d)>15||!stopped())return tell('Stop at a toll gate');if(st.money<100)return tell('Not enough money');st.money-=100;st.paid=n;tell('Toll paid ₹100')}],
+ ['Shop',()=>{if(!stopped()||!pumpAt(st.d))return tell('Stop at a petrol pump');if(st.money<150)return tell('Not enough money');st.money-=150;st.bag.food=(st.bag.food||0)+1;st.bag.water=(st.bag.water||0)+1;tell('Bought food and water ₹150')}],
+ ['Repair',use('kit',()=>{st.health=Math.min(100,st.health+40)})],['Save',()=>save()],['Exit',()=>{save(true);location.href='index.html'}]]){const b=document.createElement('button');b.textContent=label;b.onclick=fn;$('top').append(b)}
+for(const k of ['left','right','gas','brake']){const b=$(k);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[k]=1};b.onpointerup=b.onpointercancel=()=>keys[k]=0}
+$('close').onclick=()=>$('map').hidden=true;addEventListener('pagehide',()=>running&&save(true));
+const hour=()=>(Date.now()/60000+st.off)%24;
+function drawMap(){const g=$('mc').getContext('2d'),at=d=>[160+cx(d)*2,210-d/D.len*200];g.clearRect(0,0,320,220);g.strokeStyle='#ddd';g.lineWidth=3;g.beginPath();for(let d=0;d<=D.len;d+=100)g.lineTo(...at(d));g.stroke();
+ const dot=(d,c,r=4)=>{g.fillStyle=c;g.beginPath();g.arc(...at(d),r,0,7);g.fill()};every(5000,d=>dot(d,'#e53935'));every(6000,d=>dot(d-2500,'#ffb300'));Object.values(peers).forEach(p=>dot(p.d,'#b36bff',6));dot(st.d,'#2ecc71',7);
+ $('inv').textContent='Red: toll. Yellow: pump. Green: you. Bag: '+(Object.entries(st.bag).filter(([,n])=>n).map(([k,n])=>ITEMS[k][0]+' ×'+n).join(', ')||'empty')}
+function ride(dt){const before=st.d;let v=st.v;
+ steer+=(((keys.right||0)-(keys.left||0))-steer)*Math.min(1,dt*10);
+ if(keys.gas&&st.fuel>0){v+=(v<18?6:3)*(st.health<40?.5:1)*dt;st.fuel-=dt*.3}
+ v-=((keys.brake?14:0)+1+v*v*.0016+(cy(st.d+2)-cy(st.d))*1.5)*dt;v=clamp(v,0,33);
+ // same speed-sensitive steering lock and drag as Car City, with a shorter wheelbase
+ const lock=.55/(1+v/55);st.h+=clamp(v*Math.tan(steer*lock)/1.4,-22/Math.max(v,8),22/Math.max(v,8))*dt;
+ st.x+=Math.sin(st.h)*v*dt;st.d=clamp(st.d+Math.cos(st.h)*v*dt,0,D.len);
+ const gate=(st.paid+1)*5000;if(gate<D.len&&before<=gate&&st.d>gate){st.d=gate;v=0;tell('Toll gate: tap Pay toll')}
+ if(Math.abs(st.x-cx(st.d))>5){st.health-=15;v=0;st.x=cx(st.d);st.h=Math.atan(cx(st.d+1)-cx(st.d));tell('You went off the edge!')}
+ st.v=v;const h=hour(),wet=Math.floor(Date.now()/90000)%3===0;
+ st.food=Math.max(0,st.food-dt*.15);st.water=Math.max(0,st.water-dt*.22);
+ let hurt=(st.food?0:.5)+(st.water?0:.8);if(wet&&!st.bag.rain)hurt+=.25;if((h<6||h>19||st.dest==='Ladakh')&&!st.bag.jacket)hurt+=.25;st.health-=hurt*dt;
+ if(pumpAt(st.d)&&stopped()&&st.fuel<100)st.fuel=Math.min(100,st.fuel+25*dt);
+ if(st.fuel<=0&&stopped()&&noteT<=0){st.fuel=15;st.money=Math.max(0,st.money-200);tell('Roadside fuel delivered ₹200')}
+ if(st.health<=0){st.d=Math.max(0,Math.floor((st.d+2500)/6000)*6000-2500);st.x=cx(st.d);st.h=0;st.health=60;st.food=st.water=50;tell('You were rescued to the last stop')}
+ if((saveT+=dt)>5){saveT=0;save(true)}}
+let last=performance.now();
+function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/1000);last=t;noteT-=dt;if(!running)return;ride(dt);
+ const d=st.d,y=cy(d),h=hour(),light=clamp(Math.sin((h-6)/12*Math.PI)*1.6,.08,1),wet=Math.floor(Date.now()/90000)%3===0;
+ sky.setRGB(.55*light,.72*light,.9*light);if(wet)sky.multiplyScalar(.65);scene.fog.color.copy(sky);sun.intensity=.15+light;lamp.intensity=light<.4?1.5:0;lamp.position.set(st.x+Math.sin(st.h)*6,y+2,-d-Math.cos(st.h)*6);
+ peaks.forEach((m,i)=>{const n=Math.floor(d/80)+(i>>1)-2,pd=n*80,s=i%2?1:-1;m.position.set(cx(pd)+s*(90+Math.abs(n*37%50)),cy(pd)+10,-pd)});
+ rails.forEach((m,i)=>{const pd=(Math.floor(d/6)+i-5)*6;m.position.set(cx(pd)+5.2,cy(pd)+.4,-pd)});
+ traffic.forEach((g,i)=>{const way=i%2?1:-1,span=D.len,td=((i*span/24+way*(8+i%5)*Date.now()/1000)%span+span)%span;g.position.set(cx(td)+way*2.5,cy(td),-td);g.rotation.y=way<0?Math.PI:0;
+  if(Math.abs(td-d)<2.8&&Math.abs(st.x-cx(td)-way*2.5)<1.3){st.health-=20;st.v=0;st.x=cx(d)-way*2.5;tell('Crash! Use a repair kit')}});
+ me.position.set(st.x,y,-d);me.rotation.set(0,-st.h,-steer*Math.min(1,st.v/15)*.45,'YXZ');me.visible=third;bars.visible=!third;bars.rotation.y=-steer*.4;
+ for(const p of Object.values(peers)){p.g.visible=p.dest===st.dest;p.g.position.set(p.x,cy(p.d),-p.d);p.g.rotation.y=-p.h}
+ if(third){cam.position.set(st.x-Math.sin(st.h)*5,y+2.8,-d+Math.cos(st.h)*5);cam.lookAt(st.x,y+1.2,-d)}else{cam.position.set(st.x,y+1.6,-d);cam.rotation.set((cy(d+5)-y)/5,-st.h,-steer*Math.min(1,st.v/15)*.2,'YXZ')}
+ rain.visible=wet;rain.position.set(st.x,y-(t/60)%5,-d);
+ if(ws?.readyState===1&&(sendT+=dt)>.08){sendT=0;ws.send(JSON.stringify({k:'dub',t:'bike',dest:st.dest,x:st.x,d:st.d,h:st.h}))}
+ const turn=Math.abs(cx(d+60)-2*cx(d+30)+cx(d))>8;
+ $('hud').textContent=`${Math.round(st.v*3.6)} km/h  ${st.dest} ${(d/1000).toFixed(1)}/${D.len/1000} km\nFuel ${st.fuel|0}  Food ${st.food|0}  Water ${st.water|0}  Bike+rider ${st.health|0}\n₹${st.money}  ${String(h|0).padStart(2,'0')}:00${wet?'  Rain':''}  Riders ${1+Object.keys(peers).length}${turn?'\n⚠ Sharp turn ahead':''}${d>=D.len?'\nYou reached '+st.dest+'!':''}${noteT>0?'\n'+note:''}`;
+ renderer.render(scene,cam)}
+function resize(){renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();requestAnimationFrame(frame);
+</script>
