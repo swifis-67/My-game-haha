@@ -3,7 +3,7 @@
 button{min-height:46px;min-width:46px;border:2px solid #fff;border-radius:12px;background:#1d2344cc;color:#fff;font-weight:700}button.on{background:#27ae60}
 .box{position:fixed;display:flex;gap:6px;flex-wrap:wrap;bottom:max(8px,env(safe-area-inset-bottom))}#L{left:8px;width:42vw;align-items:end}#R{right:8px;width:46vw;justify-content:end}
 #steer{width:100%;height:46px}#hud{position:fixed;left:8px;top:8px;text-shadow:0 1px 3px #000;white-space:pre-line}#top{position:fixed;right:8px;top:8px;display:flex;gap:6px}
-#lobby{position:fixed;inset:0;background:#101830f2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:2}input#code{font-size:20px;text-align:center;width:150px}[hidden]{display:none!important}#L,#R,#wipe,#garage,#door,#save{display:none!important}</style>
+#lobby{position:fixed;inset:0;background:#101830f2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:2}input#code{font-size:20px;text-align:center;width:150px}[hidden]{display:none!important}#L,#R,#wipe,#garage,#door,#save{display:none!important}#gears,#hud{display:none!important}</style>
 <canvas id="dirt" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none"></canvas><div id="hud"></div><div id="top"><button id="wipe">Wipe window</button><button id="garage">Garage</button><button id="door">Open door</button><button id="save">Save journey</button><button id="exit" aria-label="Save and exit">✕</button></div>
 <div class="box" id="L"><input id="steer" type="range" min="-1" max="1" step="0.02" value="0" aria-label="Steering"><button data-hold="clutch">Clutch</button></div>
 <div class="box" id="R"><span id="gears"></span><button id="hand">Handbrake</button><button data-hold="brake">Brake</button><button data-hold="gas">Gas</button></div>
@@ -88,7 +88,7 @@ const TOP=[-5,0,8,15,23,32],PULL=[3,0,6,4.5,3.3,2.4];
 function drive(dt){
  if(car.out){car.v=0;return}
  const t=car.tyres, front=t[0]||t[1], rear=t[2]||t[3], before=car.d;
- if(inp.gear!==car.gear){if(inp.clutch)car.gear=inp.gear;else if(role==='host'&&noteT<=0)tell('Gear change waiting for the clutch')}
+ if(inp.gear!==car.gear){car.gear=inp.gear}
  const g=car.gear+1;let v=car.v;
  if(inp.gas&&!inp.clutch&&car.gear&&car.fuel>0){const t=TOP[g];v=car.gear<0?Math.max(t,v-PULL[g]*dt):v<t?Math.min(t,v+PULL[g]*(1+(car.engine||0)*.2)*(rear?.35:1)*(v<TOP[g-1]*.5&&car.gear>1?.35:1)*dt):v-3*dt;car.fuel=Math.max(0,car.fuel-dt*.35)}
  const drag=.4+(inp.brake?12:0)+(inp.hand?9:0);v-=Math.sign(v)*Math.min(Math.abs(v),drag*dt);
@@ -158,20 +158,73 @@ setInterval(()=>{pal.visible=!!conn?.open&&running;const s=role==='guest'?-1:1;p
 <script>CC.full();CC.air(scene,cam);</script>
 
 <script>
-// interior: leather dash, live gauges, radio, horn, mirror and a swinging charm
-let ac,tune;
-function beep(f,len){ac||=new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+len);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+len)}
-function radio(){if(tune){clearInterval(tune);tune=0;return tell('Radio off')}let i=0;const song=[262,330,392,330,440,392,330,294];tune=setInterval(()=>beep(song[i++%8],.25),320);tell('Radio on')}
-(()=>{const leather=0x2a1d17,trim=0xb9bec6;
-box(2.4,.07,.34,leather,0,-.43,-1.02,cam);box(2.4,.012,.02,trim,0,-.47,-.84,cam);
-box(.5,.34,.1,0x17181c,.04,-.66,-.86,cam);
-spot('radio',.04,-.58,.22,.09);box(.22,.075,.03,0x0d0e11,.04,-.58,-.75,cam);for(const x of [-.06,.14])mesh(new THREE.CylinderGeometry(.022,.022,.025,14),trim,x,-.58,-.73,cam).rotation.x=Math.PI/2;
-spot('horn',-.38,-.42,.12,.1);spots.at(-1).position.z=-.69;mesh(new THREE.CylinderGeometry(.06,.06,.03,24),leather,0,0,0,wheel).rotation.x=Math.PI/2;for(const a of [1.57,-1.57])box(.025,.22,.02,0x111114,Math.sin(a)*.02,-.11,0,wheel);
-box(.34,.09,.03,0x15171b,0,.34,-.8,cam);box(.01,.1,.01,0x111111,0,.43,-.8,cam);
-const charm=new THREE.Group();charm.position.set(0,.3,-.8);cam.add(charm);box(.004,.09,.004,0xdddddd,0,-.045,0,charm);box(.05,.065,.01,0xc4121a,0,-.12,0,charm);
-const c=document.createElement('canvas');c.width=256;c.height=96;const g=c.getContext('2d'),t=new THREE.CanvasTexture(c),dial=new THREE.Mesh(new THREE.PlaneGeometry(.32,.12),new THREE.MeshBasicMaterial({map:t,fog:false}));dial.position.set(-.38,-.18,-.78);cam.add(dial);
-setInterval(()=>{if(!running)return;const kmh=Math.round(Math.abs(car.v)*3.6);g.fillStyle='#0b0d12';g.fillRect(0,0,256,96);g.fillStyle='#4dff88';g.font='bold 48px sans-serif';g.fillText(kmh,12,60);g.fillStyle='#fff';g.font='18px sans-serif';g.fillText('km/h',14,84);g.fillStyle='#ffb300';g.font='bold 40px sans-serif';g.fillText(['R','N','1','2','3','4'][car.gear+1],128,58);g.font='18px sans-serif';g.fillText('Fuel '+(car.fuel|0)+'%',170,84);t.needsUpdate=true;
- charm.rotation.z+=(-inp.steer*car.v*.02-charm.rotation.z)*.3;
- if(role!=='guest'&&inp.steer&&!Object.values(touches).some(q=>q.id==='wheel')){inp.steer*=.9;if(Math.abs(inp.steer)<.02)inp.steer=0;push()}},100);
-})();
+// cockpit laid out like the reference picture: no clutch, hold to grab, each online player has a hand
+(()=>{
+$('L').style.display=$('R').style.display='none';
+const cab=new THREE.Group();cam.clear();cam.add(cab);
+const P=(px,py,d=1)=>new THREE.Vector3((px-1204)/771*d,(540-py)/771*d,-d),S=n=>n/771;
+const add=(g,c,px,py,d=1,p=cab)=>{const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c,side:2}));m.position.copy(P(px,py,d));p.add(m);return m};
+const rect=(px,py,w,h,c,d=1)=>add(new THREE.BoxGeometry(S(w),S(h),.03),c,px,py,d);
+const poly=(pts,c,d)=>{const sh=new THREE.Shape(pts.map(([x,y])=>{const v=P(x,y,d);return new THREE.Vector2(v.x,v.y)}));const m=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshBasicMaterial({color:c}));m.position.z=-d;cab.add(m)};
+poly([[-200,980],[760,515],[1640,515],[2600,980],[2600,1200],[-200,1200]],0x050605,1.05);
+poly([[760,490],[1640,490],[1660,520],[740,520]],0x2f6b2f,1.04);
+for(const m of [x=>x,x=>2408-x]){poly([[m(270),40],[m(390),40],[m(830),510],[m(760),520]],0x0d2a14,1.04);poly([[m(760),515],[m(745),500],[m(-200),955],[m(-200),990]],0x3f7a3f,1.03);
+ rect(m(630),515,120,66,0x111318,.99);rect(m(625),515,92,50,0x1f4566,.97)}
+poly([[-200,-100],[2600,-100],[2600,45],[-200,45]],0x050605,1.04);rect(1204,100,260,80,0x151a26);rect(1204,105,200,46,0x66799a,.98);
+rect(1205,545,930,55,0x4a4d55,1.02);rect(1180,660,860,170,0x14161d,1.02);
+const wheel2=new THREE.Group();wheel2.position.copy(P(940,600,.94));cab.add(wheel2);
+const w=(g,c)=>{const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));wheel2.add(m);return m};
+w(new THREE.TorusGeometry(S(118)*.94,S(17),8,10),0x10131c);w(new THREE.BoxGeometry(S(210),S(26),.02),0x8a8f9c);w(new THREE.BoxGeometry(S(34),S(100),.02),0x1c2030).position.y=-S(50);
+const screen=(px,py,wd,ht,d=.96)=>{const c=document.createElement('canvas');c.width=wd;c.height=ht;const t=new THREE.CanvasTexture(c),m=new THREE.Mesh(new THREE.PlaneGeometry(S(wd)*d,S(ht)*d),new THREE.MeshBasicMaterial({map:t,fog:false}));m.position.copy(P(px,py,d));cab.add(m);return {g:c.getContext('2d'),t}};
+const speed=screen(1147,585,90,90),fuel=screen(1277,585,90,90),radio=screen(1505,628,290,115);
+rect(1200,855,250,250,0xa9adb5,1);
+const GATE=[[1,1270,825],[-1,1200,825],[0,1130,825],[1,1270,920],[-1,1200,920],[0,1130,920]];
+const SLOT={'-1':[1270,800],0:[1200,860],1:[1130,800],2:[1130,920],3:[1200,800],4:[1200,920]};
+for(const x of [1130,1200,1270])rect(x,860,16,150,0x2b2f3a,.97);rect(1200,860,160,16,0x2b2f3a,.97);
+const knob=add(new THREE.SphereGeometry(S(30),14,10),0x101114,1200,860,.92);
+const brake=rect(855,860,90,160,0x1d3354,.96),gas=rect(975,860,80,160,0xc3c9d6,.96);for(let i=0;i<5;i++)rect(855,800+i*30,70,6,0x8a95aa,.93);
+rect(1203,1030,150,180,0x8d9098,.98);const lev=new THREE.Group();lev.position.copy(P(1203,1060,.94));cab.add(lev);
+const lm=(h,y,wd,c)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(S(wd),S(h),.04),new THREE.MeshLambertMaterial({color:c}));m.position.y=S(y);lev.add(m)};lm(130,65,34,0x44464e);lm(45,140,52,0x222327);
+// hands
+const glove=c=>{const g=new THREE.Group(),m=new THREE.MeshLambertMaterial({color:c}),part=(geo,x,y,z=0)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);g.add(o);return o};
+ part(new THREE.SphereGeometry(.05,14,10),0,0).scale.set(1,1.1,.6);const f=[];for(let i=0;i<4;i++){const j=part(new THREE.CylinderGeometry(.011,.014,.085,8),-.034+i*.023,.08);f.push(j)}
+ part(new THREE.CylinderGeometry(.013,.016,.065,8),.058,.012).rotation.z=-.9;part(new THREE.CylinderGeometry(.03,.036,.1,10),0,-.09);g.userData.f=f;cab.add(g);return g};
+const me=[glove(0xe8edf5),glove(0xe8edf5)],pal=glove(0x2a6fe0),REST=[P(1560,860,.88),P(700,860,.88)],grip=(g,on)=>g.userData.f.forEach(f=>{f.scale.y=on?.45:1;f.position.y=on?.055:.08;f.position.z=on?-.025:0});
+me.forEach((h,i)=>h.position.copy(REST[i]));pal.visible=false;
+const AT={wheel:[1040,600],gear:[1200,860],gas:[975,850],brake:[855,850],hand:[1203,945],radio:[1505,640]};
+const HIT=[['hand',1110,945,1300,1080],['gear',1070,740,1330,945],['gas',925,760,1050,960],['brake',780,760,920,960],['wheel',800,470,1085,740],['radio',1350,560,1660,700]];
+const holds={},set=(k,v)=>{inp[k]=v;if(role==='guest'&&conn?.open)conn.send({type:'ohd',r:{[k]:v}})};
+const ref=e=>({x:e.clientX/innerWidth*2408,y:e.clientY/innerHeight*1080}),el=renderer.domElement,old=el.onpointerdown;
+let ac,osc,remote=null,seen=0;
+el.onpointerdown=e=>{if(!running)return;if(car.out)return old(e);const p=ref(e),hit=HIT.find(h=>p.x>h[1]&&p.x<h[3]&&p.y>h[2]&&p.y<h[4]);if(!hit)return;
+ const used=Object.values(holds).map(h=>h.n),max=role==='solo'?2:1;if(used.length>=max)return tell(max>1?'Both hands are busy':'Your hand is busy');
+ const id=hit[0];if(Object.values(holds).some(h=>h.id===id))return;el.setPointerCapture(e.pointerId);const h=holds[e.pointerId]={id,n:used.includes(0)?1:0,x:p.x,y:p.y,s:inp.steer};
+ if(id==='gas'||id==='brake')set(id,1);
+ if(id==='radio'){if(osc){osc.stop();osc=0;tell('Radio off')}else{ac||=new AudioContext();osc=ac.createOscillator();const g=ac.createGain(),l=ac.createOscillator(),a=ac.createGain();osc.type='triangle';osc.frequency.value=330;l.frequency.value=3;a.gain.value=80;l.connect(a).connect(osc.frequency);g.gain.value=.04;osc.connect(g).connect(ac.destination);osc.start();l.start();tell('Radio on')}}};
+el.onpointermove=e=>{const h=holds[e.pointerId],p=ref(e);if(!h){if(e.buttons&&p.y<480){dg.globalCompositeOperation='destination-out';dg.beginPath();dg.arc(e.clientX/innerWidth*480,e.clientY/innerHeight*270,30,0,7);dg.fill();dg.globalCompositeOperation='source-over'}return}
+ const dx=p.x-h.x,dy=p.y-h.y;
+ if(h.id==='wheel')set('steer',clamp(h.s+dx/350,-1,1));
+ if(h.id==='hand'&&Math.abs(dy)>60){set('hand',dy>0?1:0);h.y=p.y}
+ if(h.id==='gear'){const [sx,sy]=SLOT[car.gear],tx=sx+dx*.8,ty=sy+dy*.8;let best=car.gear,bd=1e9;for(const g in SLOT){const d=Math.hypot(SLOT[g][0]-tx,SLOT[g][1]-ty);if(d<bd){bd=d;best=+g}}if(best!==inp.gear){set('gear',best);h.x=p.x;h.y=p.y}}};
+el.onpointerup=el.onpointercancel=e=>{const h=holds[e.pointerId];if(!h)return;if(h.id==='gas'||h.id==='brake')set(h.id,0);delete holds[e.pointerId]};
+// friend's hand and shared controls
+const C=Net.connect;Net.connect=(...a)=>{const c=C(...a),on=c.on;c.on=(ev,f)=>on(ev,ev==='data'?d=>{const mine=Object.values(holds).some(h=>h.id==='wheel'),st=inp.steer;f(d);if(mine&&role==='guest')inp.steer=st;if(d.type==='hand'){remote=d;seen=Date.now();if(role==='guest')inp.hand=d.hb}}:f);return c};
+const top=document.createElement('div');top.style.cssText='position:fixed;inset:0;pointer-events:none;color:#fff8e6;font:bold 22px sans-serif;text-shadow:0 2px 4px #000';
+top.innerHTML='<div style="position:absolute;top:8px;width:100%;text-align:center"></div><div style="position:absolute;top:52px;right:12px"></div><div style="position:absolute;bottom:14px;right:16px"></div><div style="position:absolute;top:26%;width:100%;text-align:center"></div>';document.body.append(top);
+const [dist,money,gearTxt,msg]=top.children;let n=0;
+function dial(s,text,a){const g=s.g;g.fillStyle='#8b9cb8';g.fillRect(0,0,90,90);g.fillStyle='#111';g.font='bold 20px sans-serif';g.textAlign='center';g.fillText(text,45,24);g.strokeStyle='#e8601c';g.lineWidth=5;g.beginPath();g.moveTo(45,72);g.lineTo(45-Math.cos(a)*34,72-Math.sin(a)*34);g.stroke();s.t.needsUpdate=true}
+function tick(){requestAnimationFrame(tick);n++;top.style.display=running?'':'none';if(!running)return;cab.scale.x=cam.aspect/2.23;
+ const held=Object.values(holds);
+ if(role!=='guest'&&inp.steer&&!held.some(h=>h.id==='wheel')&&!(remote?.on==='wheel')){inp.steer*=.94;if(Math.abs(inp.steer)<.02)inp.steer=0}
+ wheel2.rotation.z=-inp.steer*2;const [kx,ky]=SLOT[car.gear];knob.position.lerp(P(kx,ky,.92),.3);lev.rotation.x=inp.hand?.5:-.35;gas.position.z=held.some(h=>h.id==='gas')?-.98:-.96;brake.position.z=held.some(h=>h.id==='brake')?-.98:-.96;
+ const target=(id,off)=>{const v=id==='gear'?P(kx,ky,.87):P(...AT[id],.87);if(id==='wheel')v.copy(P(940,600,.87)).add(new THREE.Vector3(Math.cos(-inp.steer*2+off)*S(115),Math.sin(-inp.steer*2+off)*S(115),0));if(id==='hand')v.y+=inp.hand?-.03:.02;return v};
+ me.forEach((g,i)=>{const h=held.find(x=>x.n===i);g.visible=!car.out&&(i===0||role==='solo');g.position.lerp(h?target(h.id,.2):REST[i],.25);grip(g,!!h&&g.position.distanceTo(target(h.id,.2))<.05)});
+ pal.visible=!car.out&&!!conn?.open&&Date.now()-seen<1500;if(pal.visible){pal.position.lerp(remote.on?target(remote.on,2.6):REST[1],.25);grip(pal,!!remote.on)}
+ if(n%6)return;
+ if(conn?.open)conn.send({type:'hand',on:held[0]?.id||0,hb:inp.hand});
+ const kmh=Math.round(Math.abs(car.v)*3.6);dial(speed,kmh,Math.min(kmh,160)/160*Math.PI);dial(fuel,(car.fuel|0)+'%',car.fuel/100*Math.PI);
+ const r=radio.g;r.fillStyle='#3c5580';r.fillRect(0,0,290,115);r.strokeStyle='#0d1220';r.lineWidth=7;r.beginPath();for(let i=0;i<=10;i++){const y=60+(i%2?-18:18)*(osc?Math.random()+.4:1);i?r.lineTo(i*29,y):r.moveTo(0,y)}r.stroke();radio.t.needsUpdate=true;
+ dist.textContent=Math.round(car.d)+'M';money.textContent='₹'+Math.floor(car.money||0);gearTxt.textContent=['R  REVERSE','N  NEUTRAL','1  1ST GEAR','2  2ND GEAR','3  3RD GEAR','4  4TH GEAR'][car.gear+1];
+ msg.textContent=car.out||car.v?'':car.gear===0?'Grab the gear stick!':inp.hand?'Push the handbrake forward!':'Now hold the gas!'}
+requestAnimationFrame(tick)})();
 </script>
