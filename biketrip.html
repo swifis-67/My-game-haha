@@ -34,6 +34,8 @@ function bike(color){const g=CC.bike(color);scene.add(g);return g}
 function oldBike(color){const g=new THREE.Group();for(const z of [-.75,.75]){const w=mesh(new THREE.TorusGeometry(.33,.09,8,18),0x111111,0,.4,z,g);w.rotation.y=Math.PI/2}
  box(.3,.35,1.2,color,0,.65,0,g);box(.7,.06,.06,0x222222,0,1.05,-.6,g);box(.4,.65,.3,0x2c3e50,0,1.25,.2,g);mesh(new THREE.SphereGeometry(.2,12,10),color,0,1.75,.1,g);scene.add(g);return g}
 const me=bike(0xd35400), bars=new THREE.Group();scene.add(cam);cam.add(bars);box(.75,.035,.035,0x222222,0,-.34,-.75,bars);box(.24,.1,.16,0xd35400,0,-.4,-.75,bars);for(const s of [-1,1])box(.13,.06,.06,0x111111,s*.36,-.34,-.75,bars);
+const blobTex=(()=>{const k=document.createElement('canvas');k.width=k.height=64;const g=k.getContext('2d'),r=g.createRadialGradient(32,32,4,32,32,32);r.addColorStop(0,'rgba(0,0,0,.55)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(k)})();
+function shadow(w,l,p,y){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,l).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false}));m.position.y=y;p.add(m);return m}
 const car=(c,i)=>{const g=CC.car(i%6,c);scene.add(g);return g};
 const traffic=Array.from({length:24},(_,i)=>car([0xc0392b,0x2980b9,0xf1c40f,0xecf0f1][i%4],i));
 const rain=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(Array.from({length:1800},(_,i)=>Math.random()*(i%3===1?15:40)-(i%3===1?0:20)),3)),new THREE.PointsMaterial({color:0xbcd8ff,size:.08}));scene.add(rain);
@@ -63,25 +65,34 @@ terr.material.onBeforeCompile=sh=>{Object.assign(sh.uniforms,splat);
  sh.fragmentShader='uniform sampler2D gT,dT,rT;varying vec3 vW;varying vec2 vP;\n'+sh.fragmentShader.replace('#include <map_fragment>','diffuseColor.rgb*=texture2D(gT,vP).rgb*vW.x+texture2D(dT,vP).rgb*vW.y+texture2D(rT,vP).rgb*vW.z;')};
 scene.add(terr);
 const spots=[];for(let i=0;i<2500&&spots.length<160;i++){const p=[Math.random()*80,Math.random()*80];if(spots.every(q=>Math.hypot(p[0]-q[0],p[1]-q[1])>4.5))spots.push(p)}
-const wind=c=>{const m=new THREE.MeshStandardMaterial({color:c,roughness:.9});m.onBeforeCompile=sh=>{sh.uniforms.time=clock;sh.vertexShader='uniform float time;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=sin(time*2.+instanceMatrix[3].x*.3+instanceMatrix[3].z*.2)*max(position.y,0.)*.12;')};return m};
-const inst=(g,c)=>{const m=new THREE.InstancedMesh(g,wind(c),1000);m.frustumCulled=false;scene.add(m);return m};
-const grass=inst(new THREE.ConeGeometry(.25,.8,4).translate(0,.4,0),0x7fae45),trees=inst(new THREE.ConeGeometry(1.6,5,7).translate(0,3,0),0x2f6b35);
+const cvs=draw=>{const k=document.createElement('canvas');k.width=k.height=256;draw(k.getContext('2d'),Math.random);return new THREE.CanvasTexture(k)};
+const blades=cvs((g,R)=>{for(let i=0;i<60;i++){const x=20+R()*216,tip=x+(R()-.5)*90,y=30+R()*140;g.fillStyle=['#4f7f2a','#6b9c35','#83ad45','#3f6b24'][R()*4|0];g.beginPath();g.moveTo(x-6,256);g.quadraticCurveTo(x,(y+256)/2,tip,y);g.quadraticCurveTo(x+4,(y+256)/2,x+6,256);g.fill()}});
+const leaves=cvs((g,R)=>{for(let i=0;i<700;i++){const a=R()*6.283,r=Math.sqrt(R())*112;g.fillStyle=['#3f7428','#568c33','#2f5c20','#6fa03c'][R()*4|0];g.beginPath();g.ellipse(128+Math.cos(a)*r,128+Math.sin(a)*r,12,6,R()*3.14,0,6.283);g.fill()}});
+function merge(list){const p=[],u=[],n=[];for(const g0 of list){const g=g0.toNonIndexed();p.push(...g.attributes.position.array);u.push(...g.attributes.uv.array);n.push(...g.attributes.normal.array)}const g=new THREE.BufferGeometry();[['position',p,3],['uv',u,2],['normal',n,3]].forEach(([k,v,z])=>g.setAttribute(k,new THREE.Float32BufferAttribute(v,z)));return g}
+const card=(w,h,x,y,z,ry)=>{const g=new THREE.PlaneGeometry(w,h).rotateY(ry).translate(x,y,z),n=g.attributes.normal;for(let i=0;i<n.count;i++)n.setXYZ(i,x*.15,1,z*.15);return g};
+const wind=map=>{const m=new THREE.MeshLambertMaterial({map,alphaTest:.45,side:2});m.onBeforeCompile=sh=>{sh.uniforms.time=clock;sh.vertexShader='uniform float time;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=sin(time*2.+instanceMatrix[3].x*.3+instanceMatrix[3].z*.2)*position.y*.07;')};return m};
+const inst=(g,m,n)=>{const o=new THREE.InstancedMesh(g,m,n);o.frustumCulled=false;scene.add(o);return o};
+const grass=inst(merge([0,1.05,2.1].map(r=>card(1.5,1,0,.5,0,r))),wind(blades),2600);
+const crown=[];for(let k=0;k<6;k++){const a=k*.9,r=k?1.7:0;crown.push(card(4,4,Math.cos(a)*r,6+(k%3)*.8,Math.sin(a)*r,a),card(4,4,Math.cos(a)*r,6+(k%3)*.8,Math.sin(a)*r,a+1.57))}
+const trees=inst(merge(crown),wind(leaves),500),trunks=inst(new THREE.CylinderGeometry(.18,.45,6,6,1,true).translate(0,3,0),new THREE.MeshLambertMaterial({color:0x5c4230}),500);
+terr.material.bumpMap=noiseTex('#808080','#ffffff');terr.material.bumpMap.repeat.set(60,80);terr.material.bumpScale=.12;
 let terrKey=null;const dum=new THREE.Object3D();
 function land(x,d){const kx=Math.round(x/40)*40,kd=Math.round(d/40)*40,key=kx+','+kd;if(key===terrKey)return;terrKey=key;
  const p=terr.geometry.attributes.position,w=terr.geometry.attributes.w;terr.position.set(kx,0,-kd);
  for(let i=0;i<p.count;i++){const wx=p.getX(i)+kx,wd=kd-p.getZ(i),off=Math.abs(wx-cx(wd));p.setY(i,gy(wx,wd)-.06);
   const rock=clamp((gy(wx,wd)-cy(wd)-4)/6,0,1),dirt=Math.max(clamp(1-(off-6)/6,0,1),clamp(perlin(wx/25,wd/25)*3,0,1))*(1-rock);w.setXYZ(i,1-rock-dirt,dirt,rock)}
  p.needsUpdate=w.needsUpdate=true;terr.geometry.computeVertexNormals();
- let ng=0,nt=0;for(let tx=Math.floor(kx/80)-1;tx<=Math.floor(kx/80)+1;tx++)for(let td=Math.floor(kd/80)-1;td<=Math.floor(kd/80)+2;td++)spots.forEach(([a,b],i)=>{const wx=tx*80+a,wd=td*80+b,off=Math.abs(wx-cx(wd));if(off<9||wd<CITY)return;dum.position.set(wx,gy(wx,wd)-.1,-wd);dum.updateMatrix();
-  if(i%9===0&&off>14){if(nt<1000)trees.setMatrixAt(nt++,dum.matrix)}else if(ng<1000)grass.setMatrixAt(ng++,dum.matrix)});
- grass.count=ng;trees.count=nt;grass.instanceMatrix.needsUpdate=trees.instanceMatrix.needsUpdate=true}
+ let ng=0,nt=0;const put=(m,i,wx,wd,k)=>{dum.position.set(wx,gy(wx,wd)-.1,-wd);dum.rotation.y=wx*7+wd;dum.scale.setScalar(k);dum.updateMatrix();m.setMatrixAt(i,dum.matrix)};
+ for(let gx=-36;gx<36;gx+=2)for(let gd=-40;gd<104;gd+=2){const wx=kx+gx+perlin(gx*3.1+kx,gd*1.7)*2,wd=kd+gd+perlin(gd*2.3+kd,gx*1.3)*2,off=Math.abs(wx-cx(wd));if(off>6&&!(wd<CITY&&off>11)&&ng<2600)put(grass,ng++,wx,wd,.6+Math.abs(perlin(wx/9,wd/9)))}
+ for(let tx=Math.floor(kx/80)-1;tx<=Math.floor(kx/80)+1;tx++)for(let td=Math.floor(kd/80)-1;td<=Math.floor(kd/80)+2;td++)spots.forEach(([a,b],i)=>{const wx=tx*80+a,wd=td*80+b;if(i%7||wd<CITY||Math.abs(wx-cx(wd))<12||nt>=500)return;const k=.8+(i%5)*.12;put(trees,nt,wx,wd,k);put(trunks,nt++,wx,wd,k)});
+ grass.count=ng;trees.count=trunks.count=nt;for(const m of [grass,trees,trunks])m.instanceMatrix.needsUpdate=true}
 // room: reuses the server's group relay (up to 5 riders)
 let joining=false;
 function connect(code){ws?.close();for(const id in peers)scene.remove(peers[id].g);peers={};if(!code)return;ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
  ws.onopen=()=>ws.send(JSON.stringify({k:'dub',t:'join',code,name:'Rider'}));ws.onerror=()=>tell('Server not reachable: riding alone');
  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==='welcome')myId=m.id;
   if(m.t==='roster'){if(m.list.findIndex(p=>p.id===myId)>=5){tell('Room has 5 riders already');ws.close()}for(const id in peers)if(!m.list.some(p=>p.id==id)){scene.remove(peers[id].g);delete peers[id]}}
-  if(m.t==='bike'){const p=peers[m.from]||(peers[m.from]={g:bike(0x8e44ad)});if(!p.tag)p.tag=mesh(new THREE.ConeGeometry(.35,.7,4).rotateX(Math.PI),0xff4fd8,0,3,0,p.g);Object.assign(p,m);
+  if(m.t==='bike'){const p=peers[m.from]||(peers[m.from]={g:bike(0x8e44ad)});if(!p.blob)p.blob=shadow(1.1,2.6,p.g,.1);if(!p.tag)p.tag=mesh(new THREE.ConeGeometry(.35,.7,4).rotateX(Math.PI),0xff4fd8,0,3,0,p.g);Object.assign(p,m);
    if(joining){joining=false;if(st.dest!==m.dest){st.dest=m.dest;D=DEST[m.dest];build();dress()}st.d=m.d;st.x=m.x+2;st.foot=null;st.paid=Math.floor(m.d/5000);tell('You joined your friend')}}}}
 const save=q=>{try{localStorage.setItem('bikeSave',JSON.stringify(st));if(!q)tell('Journey saved')}catch(e){tell('Could not save')}};
 const dress=()=>CC.skin(world,{[0xa8a49b]:['walk'],[0xc9b08a]:['facade'],[0x8fb0a0]:['facade'],[0xb56a5a]:['facade'],[0x7f8fb0]:['facade'],[0x3a3c40]:['asphalt'],});
@@ -130,25 +141,31 @@ function ride(dt){const before=st.d;let v=st.v;
  if(st.fuel<=0&&stopped()&&noteT<=0){st.fuel=15;st.money=Math.max(0,st.money-200);tell('Roadside fuel delivered ₹200')}
  if(st.health<=0){st.d=Math.max(0,Math.floor((st.d+2500)/6000)*6000-2500);st.x=cx(st.d);st.h=0;st.health=60;st.food=st.water=50;tell('You were rescued to the last stop')}
  if((saveT+=dt)>5){saveT=0;save(true)}}
-// two-bone inverse kinematics: the left foot reaches the ground when you stop
-const R=me.person,V=i=>R.p[i].clone(),hip=V(3),rest=V(10),L1=hip.distanceTo(V(9)),L2=V(9).distanceTo(rest),down=new THREE.Vector3(-.5,.12,rest.z);let reach=0;
-function footDown(on){const next=reach+((on?1:0)-reach)*.15;if(Math.abs(next-reach)<.002)return;reach=next;const f=rest.clone().lerp(down,reach),dir=f.clone().sub(hip),len=Math.min(dir.length(),L1+L2-.001);dir.normalize();
- const a=(L1*L1-L2*L2+len*len)/(2*len),h=Math.sqrt(Math.max(0,L1*L1-a*a)),pole=new THREE.Vector3(0,0,1);pole.addScaledVector(dir,-pole.dot(dir)).normalize();
- R.p[9].copy(hip).addScaledVector(dir,a).addScaledVector(pole,h);R.p[10].copy(hip).addScaledVector(dir,len);CC.draw(R)}
-let last=performance.now();
+// two-bone inverse kinematics: hands hold the turning handlebar, feet stay on the pegs or reach the ground
+const R=me.person,home=R.p.map(v=>v.clone()),T=new THREE.Vector3(),Y=new THREE.Vector3(0,1,0);let reach=0,turn=0,drawn='';
+function ik(a,m,e,target,pole){const A=R.p[a],L1=home[a].distanceTo(home[m]),L2=home[m].distanceTo(home[e]),dir=target.clone().sub(A),len=clamp(dir.length(),.05,L1+L2-.001);dir.normalize();
+ const k=(L1*L1-L2*L2+len*len)/(2*len),h=Math.sqrt(Math.max(0,L1*L1-k*k)),q=pole.clone().addScaledVector(dir,-pole.dot(dir)).normalize();R.p[m].copy(A).addScaledVector(dir,k).addScaledVector(q,h);R.p[e].copy(A).addScaledVector(dir,len)}
+function rig(stop){reach+=((stop?1:0)-reach)*.15;turn+=(steer-turn)*.25;const key=reach.toFixed(2)+turn.toFixed(2);if(key===drawn)return;drawn=key;
+ const ang=-turn*.4,sh=-turn*.09;me.bar.rotation.y=ang;
+ [0,1,2,3,4].forEach(i=>{R.p[i].copy(home[i]);R.p[i].x+=sh*(i<3?1.4:1)});
+ for(const [s,e,h,side] of [[1,5,6,-1],[2,7,8,1]]){const piv=new THREE.Vector3(0,1.08,.46);T.copy(home[h]).sub(piv).applyAxisAngle(Y,ang).add(piv);ik(s,e,h,T,new THREE.Vector3(side,-.6,0))}
+ for(const [hp,kn,ft,side] of [[3,9,10,-1],[4,11,12,1]]){T.copy(home[ft]);if(side<0)T.lerp(new THREE.Vector3(-.5,.12,home[ft].z),reach);ik(hp,kn,ft,T,new THREE.Vector3(side*Math.max(0,turn*side)*1.5,0,1))}
+ CC.draw(R)}
+const mine=shadow(1.1,2.6,scene,0);let last=performance.now(),dtl=.016,prev=performance.now();
 function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/1000);last=t;noteT-=dt;if(!running)return;ride(dt);
  const d=st.d,y=gy(st.x,d),h=hour(),light=clamp(Math.sin((h-6)/12*Math.PI)*1.6,.08,1),wet=Math.floor(Date.now()/90000)%3===0;
  sky.setRGB(.55*light,.72*light,.9*light);if(wet)sky.multiplyScalar(.65);scene.fog.color.copy(sky);sun.intensity=.15+light;lamp.intensity=light<.4?1.5:0;lamp.position.set(st.x+Math.sin(st.h)*6,y+2,-d-Math.cos(st.h)*6);
  peaks.forEach((m,i)=>{const n=Math.floor(d/80)+(i>>1)-2,pd=n*80,s=i%2?1:-1;m.position.set(cx(pd)+s*(230+Math.abs(n*37%50)),cy(pd)+10,-pd)});
  rails.forEach((m,i)=>{const pd=(Math.floor(d/6)+i-5)*6;m.position.set(cx(pd)+5.2,cy(pd)+.4,-pd)});
- traffic.forEach((g,i)=>{const way=i%2?1:-1,span=D.len,td=((i*span/24+way*(8+i%5)*Date.now()/1000)%span+span)%span;g.position.set(cx(td)+way*2.5,cy(td),-td);g.rotation.y=way<0?Math.PI:0;
+ traffic.forEach((g,i)=>{const way=i%2?1:-1,sp=way>0?9:11,span=D.len,td=((i*span/24+way*sp*Date.now()/1000)%span+span)%span,tx=cx(td)+way*2.5;g.position.set(tx,cy(td)+.05,-td);
+  g.rotation.set(way*Math.atan((cy(td+2)-cy(td-2))/4),-Math.atan((cx(td+2)-cx(td-2))/4)+(way<0?Math.PI:0),0,'YXZ');for(const w of g.wheels||[])if(w)w.rotation.x+=dtl*sp/.34;if(!g.blob)g.blob=shadow(2.6,5,g,.06);
   if(!st.foot&&Math.abs(td-d)<2.8&&Math.abs(st.x-cx(td)-way*2.5)<1.3){st.health-=20;st.v=0;st.x+=st.x>cx(td)+way*2.5?1.4:-1.4;tell('Crash! Use a repair kit')}});
  me.position.set(st.x,y,-d);me.rotation.set(0,-st.h,-steer*Math.min(1,st.v/15)*.45,'YXZ');me.visible=third||!!st.foot;me.tilt.rotation.x=wheel;me.rider.visible=!st.foot;spin+=st.v*dt/.36;me.wheels.forEach(w=>w.rotation.x=-spin);bars.visible=!third&&!st.foot;bars.rotation.y=-steer*.4;bars.position.y=wheel*.15;$('mount').textContent=st.foot?'Get on bike':'Get off';
  folk.forEach((n,i)=>{const pd=(i*137+(i%2?1:-1)*Date.now()/900+1e9)%CITY;n.g.visible=Math.abs(pd-d)<200;if(n.g.visible)n.walk((i%4<2?-1:1)*(7.5+i%3),.1,-pd,i%2?Math.PI:0,t/1000)});
  for(const p of Object.values(peers)){p.g.visible=p.dest===st.dest;p.g.position.set(p.x,gy(p.x,p.d),-p.d);p.g.rotation.y=-p.h}
  if(st.foot){cam.position.set(st.foot.x,gy(st.foot.x,st.foot.d)+1.7,-st.foot.d);cam.rotation.set(pitch,yaw,0,'YXZ')}
  else if(third){cam.position.set(st.x-Math.sin(st.h)*5,y+2.8,-d+Math.cos(st.h)*5);cam.lookAt(st.x,y+1.2,-d)}else{cam.position.set(st.x,y+1.6,-d);cam.rotation.set((gy(st.x+Math.sin(st.h)*5,d+Math.cos(st.h)*5)-y)/5+wheel*.4,-st.h,-steer*Math.min(1,st.v/15)*.2,'YXZ')}
- land(st.x,d);clock.value=t/1000;footDown(st.v<1.5);
+ dtl=Math.min(.05,(t-prev)/1000);prev=t;land(st.x,d);clock.value=t/1000;rig(st.v<1.5);mine.position.set(st.x,gy(st.x,d)+.1,-d);mine.rotation.y=-st.h;mine.visible=me.visible;
  rain.visible=wet;rain.position.set(st.x,y-(t/60)%5,-d);
  if(ws?.readyState===1&&(sendT+=dt)>.08){sendT=0;ws.send(JSON.stringify({k:'dub',t:'bike',dest:st.dest,x:st.x,d:st.d,h:st.h}))}
  const turn=Math.abs(cx(d+60)-2*cx(d+30)+cx(d))>8;
