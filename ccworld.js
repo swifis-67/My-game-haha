@@ -526,7 +526,7 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
   let unlighten;
   function lighten(){ if(unlighten||!renderer.setPixelRatio||!renderer.getPixelRatio) return;
     const set=renderer.setPixelRatio, get=renderer.getPixelRatio, view=renderer.getCurrentViewport; let asked=get.call(renderer);
-    renderer.setPixelRatio=v=>{ asked=v; set.call(renderer,Math.min(v,1)); }; renderer.getPixelRatio=()=>asked; renderer.getCurrentViewport=t=>t.set(0,0,0,0);
+    renderer.setPixelRatio=v=>{ asked=v; set.call(renderer,Math.min(v,.75)); }; renderer.getPixelRatio=()=>asked; renderer.getCurrentViewport=t=>t.set(0,0,0,0);
     renderer.setPixelRatio(asked);
     unlighten=()=>{ renderer.setPixelRatio=set; renderer.getPixelRatio=get; renderer.getCurrentViewport=view; set.call(renderer,asked); }; }
   cars.build=function(){ const fresh=!this.scene; build.call(this);
@@ -540,7 +540,7 @@ window.ccWorld=(cars,{THREE,renderer,pos,camera,ccCar,paints,sfx,remote,online})
       this.coins.forEach((m,i)=>{ const p=this.spot((i+0.5)/this.coins.length,(i%3-1)*4.5); m.position.set(p.x,H(p.x,p.z)+1.4,p.z); });
       this.sun.color.set(MOOD.sun); this.sun.intensity=2.1; this.scene.fog=new THREE.FogExp2(MOOD.fog,MOOD.haze); this.scene.background=sunset();
       for(const o of this.scene.children) if(o.isHemisphereLight){ o.color.set(0xbcd8ff); o.groundColor.set(0xc9a27a); o.intensity=1.9; } this.grid(-4,10); }
-    this.height=(x,z)=>H(x,z)+0.45*clamp(1-edge(x,z)/3,0,1); this.sun.shadow.mapSize.set(1024,1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map=null; far??=camera.far; camera.far=1800; camera.updateProjectionMatrix();
+    this.height=(x,z)=>H(x,z)+0.45*clamp(1-edge(x,z)/3,0,1); this.sun.shadow.mapSize.set(512,512); this.sun.shadow.map?.dispose(); this.sun.shadow.map=null; far??=camera.far; camera.far=1100; camera.updateProjectionMatrix();
     tone=[renderer.toneMapping,renderer.toneMappingExposure]; renderer.toneMapping=THREE.NoToneMapping; renderer.shadowMap.enabled=false; lighten(); renderer.shadowMap.type=THREE.PCFShadowMap; this.sun.castShadow=true; this.sun.shadow.bias=-0.0005; const sc=this.sun.shadow.camera; sc.left=sc.bottom=-90; sc.right=sc.top=90; sc.far=400; sc.updateProjectionMatrix(); mini.style.display='block'; stream(99); [this.me,this.friend,...this.coins,...this.rivals.map(r=>r.m)].forEach(toon); };
   const mine=cars.makeMine; cars.makeMine=function(){ mine.call(this); const c=CATALOG[carId]; this.me.clear(); this.me.add(model(c.t,c.col)); this.cab.paint?.color.setHex(c.col); };
   cars.leave=function(){ persist(); this.wob=0; if(renderer.domElement) renderer.domElement.style.transform=''; panel?.remove(); panel=null; leave.call(this); if(eng) for(const v of Object.values(eng)) v.g.gain.setTargetAtTime(0,ac.currentTime,0.05); this.kx=this.kz=this.spin=0; unlighten?.(); unlighten=undefined; mini.style.display='none'; soft.style.display=rush.style.display='none'; camera.fov=75; open(false); if(tone){ [renderer.toneMapping,renderer.toneMappingExposure]=tone; camera.far=far; camera.updateProjectionMatrix(); far=undefined; tone=undefined; } };

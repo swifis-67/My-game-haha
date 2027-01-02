@@ -69,7 +69,7 @@ function bike(color){const g=new THREE.Group(),tilt=new THREE.Group(),b=new THRE
  add(b,new THREE.SphereGeometry(.2,16,12),color,0,.9,-.14).scale.set(.85,.8,1.6);add(b,new THREE.BoxGeometry(.24,.1,.72),0x151515,0,.86,.38);add(b,new THREE.BoxGeometry(.28,.3,.36),0x666a70,0,.52,-.08);for(let i=0;i<4;i++)add(b,new THREE.BoxGeometry(.34,.025,.4),0x999999,0,.43+i*.07,-.08);
  tube(b,[.17,.42,-.1],[.19,.4,.85],.05,0xbbbbbb);add(b,new THREE.SphereGeometry(.11,12,10),0xfff2c0,0,1,-.62);add(b,new THREE.BoxGeometry(.2,.05,.4),color,0,.76,-.78);add(b,new THREE.BoxGeometry(.2,.08,.35),color,0,.86,.78);add(b,new THREE.BoxGeometry(.12,.07,.05),0xd9261c,0,.86,.97);
  const r=person(1),seat=[[0,1.62,-.06],[-.2,1.42,.04],[.2,1.42,.04],[-.11,.96,.34],[.11,.96,.34],[-.31,1.22,-.2],[-.3,1.1,-.45],[.31,1.22,-.2],[.3,1.1,-.45],[-.2,.82,-.1],[-.2,.42,-.04],[.2,.82,-.1],[.2,.42,-.04]];
- seat.forEach((v,i)=>r.p[i].set(v[0],v[1],-v[2]));draw_(r);r.g.rotation.y=Math.PI;b.add(r.g);g.rider=r.g;return g}
+ seat.forEach((v,i)=>r.p[i].set(v[0],v[1],-v[2]));draw_(r);r.g.rotation.y=Math.PI;b.add(r.g);g.rider=r.g;g.person=r;return g}
 const walls=[];
 function house(scene,x,y,z,ry,color,w=8){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=ry;scene.add(g);const d=8,c=Math.round(Math.cos(ry)),s=Math.round(Math.sin(ry));
  const wall=(sx,sz,px,pz)=>{add(g,new THREE.BoxGeometry(sx,3,sz),color,px,1.5,pz);const wx=x+c*px+s*pz,wz=z-s*px+c*pz,hx=Math.abs(c*sx+s*sz)/2,hz=Math.abs(c*sz-s*sx)/2;walls.push([wx-hx-.3,wx+hx+.3,wz-hz-.3,wz+hz+.3])};
@@ -80,4 +80,9 @@ function house(scene,x,y,z,ry,color,w=8){const g=new THREE.Group();g.position.se
  add(g,new THREE.BoxGeometry(1.6,.45,2.4),0x3d5fa8,-w/2+1.1,.3,-2.4);add(g,new THREE.BoxGeometry(1.4,.1,.8),0x6b4a2a,w/2-1.2,.8,-2.6);add(g,new THREE.BoxGeometry(.1,.8,.1),0x6b4a2a,w/2-1.2,.4,-2.6);return g}
 const free=(x,z)=>!walls.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d);
 const q=new URLSearchParams(location.search).get('code'),box=document.getElementById('code');if(q&&box)box.value=q;
-return {car,skin,npc,bike,house,free}})();
+return {draw:draw_,car,skin,npc,bike,house,free}})();
+
+CC.indie=(scene,sunset)=>{const sun=new THREE.DirectionalLight(0xffc48a,.9);sun.position.set(-60,40,20);scene.add(sun);
+ for(const o of scene.children)if(o.isHemisphereLight){o.color.set(0xbcd8ff);o.groundColor.set(0xc9a27a)}
+ if(sunset){const c=document.createElement('canvas');c.width=2;c.height=256;const g=c.getContext('2d'),l=g.createLinearGradient(0,0,0,256);[[0,'#3b4a86'],[.35,'#b0719a'],[.55,'#ffb477'],[1,'#ffd9a0']].forEach(s=>l.addColorStop(...s));g.fillStyle=l;g.fillRect(0,0,2,256);
+  scene.background=new THREE.CanvasTexture(c);scene.fog=new THREE.FogExp2(0xe9a985,.006)}};

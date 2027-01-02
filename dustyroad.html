@@ -3,7 +3,7 @@
 #hud{position:fixed;left:8px;top:8px;white-space:pre-line;text-shadow:0 1px 3px #000;pointer-events:none}#top{position:fixed;right:8px;top:8px;display:flex;gap:4px}#pad{position:fixed;left:8px;bottom:8px;display:grid;grid-template-columns:repeat(3,56px);gap:4px}#use{position:fixed;right:12px;bottom:16px;min-width:170px;min-height:68px}
 #lobby{position:fixed;inset:0;background:#2b1e10f5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:2}[hidden]{display:none!important}</style>
 <div id="hud"></div><div id="top"></div><div id="pad"><span></span><button data-k="up">▲</button><span></span><button data-k="left">◀</button><button data-k="down">▼</button><button data-k="right">▶</button></div><button id="use">Use</button>
-<div id="lobby"><h2>Dusty Road Survival</h2><input id="code" inputmode="numeric" maxlength="6" placeholder="Room code"><button id="new">New journey</button><button id="cont">Continue saved journey</button><div id="msg">Leave the code empty to play alone.</div></div>
+<div id="lobby"><h2>Dusty Road Survival</h2><input id="code" inputmode="numeric" maxlength="6" placeholder="Room code"><button id="mk">Create code</button><button id="new">New journey</button><button id="cont">Continue saved journey</button><div id="msg">Leave the code empty to play alone.</div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="cc3d.js"></script>
 <script>
 const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=n=>{const x=Math.sin(n*127.1)*43758.5;return x-Math.floor(x)},END=20000;
@@ -52,7 +52,7 @@ function connect(code){if(!code)return;ws=new WebSocket((location.protocol==='ht
    for(const id in peers)if(!ids.includes(+id)){scene.remove(peers[id].m);delete peers[id]}if(st.driver&&!ids.includes(st.driver))st.driver=0;
    if(ids[0]===myId&&ids.length>1){const {me,...world}=st;send({t:'world',world})}}
   if(m.t==='world')Object.assign(st,m.world);if(m.t==='ev')apply(m.e);
-  if(m.t==='pos'){const p=peers[m.from]||=({m:box(.7,1.7,.4,0x2c6e8f,0,.85,0)});p.m.position.set(m.x,.85,-m.d);p.m.visible=st.driver!==m.from;if(st.driver===m.from)st.car=m.car}}}
+  if(m.t==='pos'){const p=peers[m.from]||(peers[m.from]={n:CC.npc(3)});if(!p.m){p.m=p.n.g;scene.add(p.m)}const turn=p.at?Math.atan2(m.x-p.at[0],p.at[1]-m.d):0;p.at=[m.x,m.d];p.n.walk(m.x,0,-m.d,turn,performance.now()/1000);p.m.visible=st.driver!==m.from;if(st.driver===m.from)st.car=m.car}}}
 const near=(o,r=3.5)=>Math.hypot(o.x-st.me.x,o.d-st.me.d)<r;
 function target(){if(st.driver===myId)return ['Get out',()=>{act('driver',0);st.me.x=st.car.x-2.5;st.me.d=st.car.d;v=0}];
  const l=loot.find(o=>!st.taken[o.id]&&near(o));if(l)return ['Take '+l.type,()=>act('take',l.id,l.type)];
@@ -90,3 +90,5 @@ function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/10
  renderer.render(scene,cam)}
 function resize(){renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();requestAnimationFrame(frame);
 </script>
+<script>CC.indie(scene,false);
+$('mk').onclick=()=>{$('code').value=String(Math.floor(100000+Math.random()*900000));tell('Code '+$('code').value);alert('Send this code to your friend, then tap New journey: '+$('code').value)};</script>

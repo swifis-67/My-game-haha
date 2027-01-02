@@ -27,9 +27,10 @@ async function play(){
   const timer = setInterval(()=>{ if(menu.style.display!=='none') draw(); },1000);
   let gone = false, stereo = false, r, oldZ;
   const box = $('mocapBox');
-  exit.onclick = ()=>{ gone = true; running = false; clearInterval(timer); audio.close(); r?.dispose(); r?.forceContextLoss(); if(box) box.style.zIndex = oldZ; root.remove(); };
+  exit.onclick = ()=>{ gone = true; running = false; clearInterval(timer); audio.close(); if(startedBody && window.XR.mocap.on) $('bodyBtn').click(); r?.dispose(); r?.forceContextLoss(); if(box) box.style.zIndex = oldZ; root.remove(); };
   root.append(hud,exit,gear,menu); document.body.append(root);
   if(box){ oldZ = box.style.zIndex; box.style.zIndex = 9001; }
+  const startedBody = !window.XR.mocap.on; if(startedBody) $('bodyBtn').click();   // turn the body camera on
   let T;
   try{ T = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'); }
   catch(e){ hud.textContent = '3D could not load. Check your internet.'; return; }
@@ -74,7 +75,8 @@ async function play(){
   function frame(now){
     if(gone) return; requestAnimationFrame(frame);
     const dt = Math.max(.001,(now-last)/1000); last = now;
-    const t = audio.currentTime, {mocap,legCam} = window.XR;
+    const t = audio.currentTime, {mocap,legCam,trackBody} = window.XR;
+    trackBody();   // the main game loop skips this while you are on the menu
     const pose = mocap.on && mocap.pose, legsOn = cfg.kicks==='On' && now-(legCam.ptsAt||0)<1000 && !!legCam.pts;
 
     // hands: body camera first, then touch
@@ -109,7 +111,7 @@ async function play(){
       scene.remove(n.o); n.o.material.dispose(); notes.splice(i,1);
     }
     const done = t>start+LEN+1;
-    hud.textContent = done ? `Finished! Score ${score}. Press Back.` : `NEON SLASH · ${score} · x${combo} · ${pose?'Body ✅':'Touch'}${legsOn?' · Legs ✅':''}`;
+    hud.textContent = done ? `Finished! Score ${score}. Press Back.` : `NEON SLASH · ${score} · x${combo} · ${pose?'Body ✅':mocap.error||'Touch'}${legsOn?' · Legs ✅':''}`;
 
     const W = root.clientWidth, H = root.clientHeight; r.setSize(W,H); r.setScissorTest(stereo);
     (stereo?[0,1]:[0]).forEach(eye=>{

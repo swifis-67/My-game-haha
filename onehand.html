@@ -149,3 +149,9 @@ el.onpointermove=e=>{const t=touches[e.pointerId];if(!t)return;moveHand(t.h,e);
 el.onpointerup=el.onpointercancel=e=>release(e.pointerId);
 let inGarage=false;setInterval(()=>{const here=running&&GARAGES.some(d=>Math.abs(d-car.d)<15)&&Math.abs(car.v)<.5;if(here&&!inGarage)act('garage');inGarage=here;lever.rotation.x=inp.hand?.7:0;hands[1].visible=role==='solo'},300);
 </script>
+<script>CC.indie(scene,true);
+$('host').addEventListener('click',()=>{if(!/^\d{6}$/.test($('code').value))$('code').value=String(Math.floor(100000+Math.random()*900000));alert('Send this code to your friend: '+$('code').value)},true);
+// your friend, sitting in the other seat
+const pal=new THREE.Group();cam.add(pal);mesh(new THREE.CylinderGeometry(.16,.22,.5,10),0x8e44ad,0,-.3,0,pal);mesh(new THREE.SphereGeometry(.13,14,12),0xe0ac7e,0,.08,0,pal);mesh(new THREE.SphereGeometry(.14,14,8,0,6.3,0,1.4),0x2b1a10,0,.11,0,pal);
+for(const x of [-.045,.045])mesh(new THREE.SphereGeometry(.015,6,6),0x111111,x,.1,.125,pal);
+setInterval(()=>{pal.visible=!!conn?.open&&running;const s=role==='guest'?-1:1;pal.position.set(s*.75,-.15,-1.1);pal.rotation.y=-s*.5},200);</script>
